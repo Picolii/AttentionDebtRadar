@@ -25,8 +25,22 @@ score is the sum of finding points, capped at 100:
 - `50-79`: overloaded
 - `80-100`: critical
 
-This first version treats an issue with zero comments as unanswered. It does not
-yet distinguish maintainer comments from community comments.
+The sum before the cap is reported as `summary.totalPoints`, which keeps telling
+two repositories apart after both reach 100.
+
+A pull request waits for review when it has never received a review, or when a
+review was requested and nothing has happened since. A pull request that was
+reviewed and then went quiet is reported as inactive instead.
+
+### Known limits
+
+- An issue with zero comments counts as unanswered. Maintainer comments are not
+  yet told apart from community comments.
+- Inactivity is measured from GitHub's `updated_at`, so a label change or a bot
+  comment restarts the count.
+- Review status comes from one search request. The search API returns at most
+  1000 results, so with `maxItemsPerType` above 1000 the pull requests beyond
+  that point count as reviewed.
 
 ## Quick start
 
@@ -38,8 +52,12 @@ npx adradar init --repo OWNER/REPOSITORY
 npx adradar scan
 ```
 
-Public repositories work without authentication. Set `GITHUB_TOKEN` for private
-repositories and higher API limits.
+`init` also accepts a repository URL such as `https://github.com/OWNER/REPOSITORY`.
+
+Public repositories work without authentication. Set `GITHUB_TOKEN` (or
+`GH_TOKEN`) for private repositories and higher API limits. Anonymous requests
+are limited to 60 per hour, and a scan needs about one request per 100 open
+items.
 
 ## Configuration
 
@@ -55,15 +73,31 @@ repositories and higher API limits.
   "stalePullRequestDays": 14,
   "maxItemsPerType": 500,
   "ignoreDraftPullRequests": true,
-  "ignoreLabels": ["no-radar", "wontfix"]
+  "ignoreLabels": ["no-radar", "wontfix"],
+  "ignoreAuthors": []
 }
 ```
 
-Run with custom paths when needed:
+Only `repository` is required. `ignoreAuthors` leaves out items opened by the
+listed logins, for example `["dependabot[bot]", "renovate[bot]"]`. Labels and
+logins are matched without regard to letter case. An unknown field is an error,
+so a misspelled name does not silently fall back to its default.
+
+## Command line
 
 ```bash
 npx adradar scan --config config/radar.json --output public/radar.json
 ```
+
+| Option | Purpose |
+| --- | --- |
+| `-c, --config <path>` | Config file. Defaults to `radar.config.json`. |
+| `-o, --output <path>` | Where to write the JSON report. Overrides the config. |
+| `-s, --summary <path>` | Also write a Markdown summary with the top findings. |
+| `--fail-on <grade>` | Exit with code 2 when the grade is at least `watch`, `overloaded` or `critical`. |
+
+`adradar --version` prints the installed version. Exit code 1 means the scan
+itself failed, for example on a bad config or a GitHub API error.
 
 ## Report
 
@@ -79,6 +113,7 @@ npx adradar scan --config config/radar.json --output public/radar.json
     "pullRequestsScanned": 3,
     "truncated": false,
     "findings": 4,
+    "totalPoints": 42,
     "byKind": {
       "unanswered_issue": 1,
       "stale_issue": 1,
@@ -93,8 +128,9 @@ npx adradar scan --config config/radar.json --output public/radar.json
 Every finding contains the item number, URL, author, labels, age, inactive days,
 severity, points, and a human-readable reason.
 
-The scan starts with the oldest open items and reads at most `maxItemsPerType`
-issues and pull requests. `summary.truncated` is `true` when more items exist.
+The scan starts with the items that have gone longest without an update and
+reads at most `maxItemsPerType` issues and as many pull requests.
+`summary.truncated` is `true` when more items exist.
 
 ## Library API
 
@@ -110,16 +146,20 @@ console.log(report.score, report.grade);
 ```
 
 The second argument accepts `token`, `apiUrl`, and an injectable `fetchClient`.
-The domain analyzer and its ports are also exported for custom integrations.
+The domain analyzer and its ports are also exported for custom integrations, and
+`renderMarkdownSummary(report)` returns the Markdown summary as a string.
 
 ## GitHub Actions
 
 Copy [`examples/radar-scan.yml`](examples/radar-scan.yml) to
-`.github/workflows/radar-scan.yml`. The example scans every weekday and commits
-the report only when it changes.
+`.github/workflows/radar-scan.yml`. The example scans every weekday, publishes
+the Markdown summary as the job summary and commits the refreshed report. Add
+`--fail-on overloaded` to the scan step to make the job fail when attention debt
+piles up.
 
 The client uses GitHub REST API version `2026-03-10`, paginates open issues and
-pull requests, and reads tokens only from the environment.
+pull requests, and reads tokens only from the environment. When GitHub rate
+limits a scan, the error says when the limit resets.
 
 ## Development
 
