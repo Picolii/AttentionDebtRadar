@@ -34,6 +34,8 @@ export interface AttentionDebtReport {
     pullRequestsScanned: number;
     truncated: boolean;
     findings: number;
+    /** Sum of all finding points before the score is capped at 100. */
+    totalPoints: number;
     byKind: Record<FindingKind, number>;
   };
   findings: AttentionFinding[];

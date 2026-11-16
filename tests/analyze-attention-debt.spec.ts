@@ -51,6 +51,7 @@ describe("AnalyzeAttentionDebt", () => {
       pullRequestsScanned: 3,
       truncated: false,
       findings: 4,
+      totalPoints: 42,
       byKind: {
         unanswered_issue: 1,
         stale_issue: 1,
@@ -86,7 +87,7 @@ describe("AnalyzeAttentionDebt", () => {
     expect(report.findings.map((finding) => finding.number)).toEqual([2]);
   });
 
-  it("caps the repository score at 100", () => {
+  it("caps the repository score at 100 and keeps the uncapped total", () => {
     const oldIssues = Array.from({ length: 6 }, (_, index) =>
       issue({ number: index + 1, createdAt: daysAgo(40), updatedAt: daysAgo(40) }),
     );
@@ -105,6 +106,7 @@ describe("AnalyzeAttentionDebt", () => {
     );
 
     expect(report.score).toBe(100);
+    expect(report.summary.totalPoints).toBe(120);
     expect(report.grade).toBe("critical");
   });
 });

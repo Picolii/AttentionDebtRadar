@@ -14,6 +14,7 @@ import type {
 import type { Clock } from "./ports.js";
 
 const DAY_IN_MILLISECONDS = 86_400_000;
+const MAX_SCORE = 100;
 
 const POINTS: Record<FindingKind, Record<FindingSeverity, number>> = {
   unanswered_issue: { medium: 10, high: 15, critical: 20 },
@@ -56,10 +57,8 @@ export class AnalyzeAttentionDebt {
       (left, right) =>
         right.points - left.points || right.inactiveDays - left.inactiveDays,
     );
-    const score = Math.min(
-      findings.reduce((total, finding) => total + finding.points, 0),
-      100,
-    );
+    const totalPoints = findings.reduce((total, finding) => total + finding.points, 0);
+    const score = Math.min(totalPoints, MAX_SCORE);
 
     return {
       schemaVersion: 1,
@@ -72,6 +71,7 @@ export class AnalyzeAttentionDebt {
         pullRequestsScanned: snapshot.pullRequests.length,
         truncated: snapshot.truncatedIssues || snapshot.truncatedPullRequests,
         findings: findings.length,
+        totalPoints,
         byKind: countByKind(findings),
       },
       findings,
