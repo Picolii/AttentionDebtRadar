@@ -32,13 +32,17 @@ export class AnalyzeAttentionDebt {
   ): AttentionDebtReport {
     const now = this.clock.now();
     const ignoredLabels = new Set(config.ignoreLabels.map((label) => label.toLowerCase()));
-    const visibleIssues = snapshot.issues.filter(
-      (issue) => !hasIgnoredLabel(issue.labels, ignoredLabels),
+    const ignoredAuthors = new Set(
+      config.ignoreAuthors.map((author) => author.toLowerCase()),
     );
+    const isIgnored = (item: GitHubIssue | GitHubPullRequest): boolean =>
+      hasIgnoredLabel(item.labels, ignoredLabels) ||
+      ignoredAuthors.has(item.author.toLowerCase());
+    const visibleIssues = snapshot.issues.filter((issue) => !isIgnored(issue));
     const visiblePullRequests = snapshot.pullRequests.filter(
       (pullRequest) =>
         !(config.ignoreDraftPullRequests && pullRequest.draft) &&
-        !hasIgnoredLabel(pullRequest.labels, ignoredLabels),
+        !isIgnored(pullRequest),
     );
 
     const findings = [

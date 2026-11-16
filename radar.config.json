@@ -10,5 +10,6 @@
   "ignoreLabels": [
     "no-radar",
     "wontfix"
-  ]
+  ],
+  "ignoreAuthors": []
 }

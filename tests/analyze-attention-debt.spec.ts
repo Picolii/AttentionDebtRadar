@@ -60,6 +60,32 @@ describe("AnalyzeAttentionDebt", () => {
     });
   });
 
+  it("leaves out items opened by ignored authors, whatever the letter case", () => {
+    const analyzer = new AnalyzeAttentionDebt(fixedClock());
+    const config = normalizeConfig({
+      repository: "octocat/Hello-World",
+      ignoreAuthors: ["Dependabot[bot]"],
+    });
+
+    const report = analyzer.execute(
+      {
+        issues: [
+          issue({ number: 1, author: "dependabot[bot]", createdAt: daysAgo(40) }),
+          issue({ number: 2, createdAt: daysAgo(40), updatedAt: daysAgo(40) }),
+        ],
+        pullRequests: [
+          pullRequest({ number: 3, author: "dependabot[bot]", createdAt: daysAgo(40) }),
+        ],
+        truncatedIssues: false,
+        truncatedPullRequests: false,
+      },
+      config,
+      parseRepository(config.repository),
+    );
+
+    expect(report.findings.map((finding) => finding.number)).toEqual([2]);
+  });
+
   it("caps the repository score at 100", () => {
     const oldIssues = Array.from({ length: 6 }, (_, index) =>
       issue({ number: index + 1, createdAt: daysAgo(40), updatedAt: daysAgo(40) }),

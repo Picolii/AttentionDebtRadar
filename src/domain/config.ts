@@ -8,6 +8,8 @@ export interface RadarConfig {
   maxItemsPerType: number;
   ignoreDraftPullRequests: boolean;
   ignoreLabels: string[];
+  /** Logins whose issues and pull requests are left out, such as bots. */
+  ignoreAuthors: string[];
 }
 
 export type RadarConfigInput = Partial<Omit<RadarConfig, "repository">> &

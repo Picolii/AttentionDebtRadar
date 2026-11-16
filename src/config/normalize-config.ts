@@ -13,6 +13,7 @@ const DEFAULTS: Omit<RadarConfig, "repository"> = {
   maxItemsPerType: 500,
   ignoreDraftPullRequests: true,
   ignoreLabels: ["no-radar", "wontfix"],
+  ignoreAuthors: [],
 };
 
 const KNOWN_FIELDS = new Set<string>(["repository", "$schema", ...Object.keys(DEFAULTS)]);
@@ -67,6 +68,11 @@ export function normalizeConfig(input: RadarConfigInput): RadarConfig {
       "ignoreDraftPullRequests",
     ),
     ignoreLabels: stringArray(input.ignoreLabels, DEFAULTS.ignoreLabels, "ignoreLabels"),
+    ignoreAuthors: stringArray(
+      input.ignoreAuthors,
+      DEFAULTS.ignoreAuthors,
+      "ignoreAuthors",
+    ),
   };
 }
 

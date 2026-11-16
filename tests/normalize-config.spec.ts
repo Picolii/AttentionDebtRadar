@@ -13,6 +13,7 @@ describe("radar config", () => {
       maxItemsPerType: 500,
       ignoreDraftPullRequests: true,
       ignoreLabels: ["no-radar", "wontfix"],
+      ignoreAuthors: [],
     });
   });
 
