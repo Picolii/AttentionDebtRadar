@@ -27,6 +27,10 @@ export async function scanRepository(
 
 export { AnalyzeAttentionDebt } from "./application/analyze-attention-debt.js";
 export type { Clock, GitHubGateway, ReportWriter } from "./application/ports.js";
+export {
+  renderMarkdownSummary,
+  type MarkdownSummaryOptions,
+} from "./application/render-markdown-summary.js";
 export { ScanRepository } from "./application/scan-repository.js";
 export { normalizeConfig, parseRepository } from "./config/normalize-config.js";
 export type {
