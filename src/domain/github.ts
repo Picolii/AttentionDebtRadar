@@ -18,7 +18,8 @@ export interface GitHubPullRequest {
   draft: boolean;
   requestedReviewers: string[];
   requestedTeams: string[];
-  reviewComments: number;
+  /** Whether at least one review was submitted, whatever its outcome. */
+  reviewed: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -20,7 +20,7 @@ describe("AnalyzeAttentionDebt", () => {
         pullRequest({ number: 4, createdAt: daysAgo(4), updatedAt: daysAgo(4) }),
         pullRequest({
           number: 5,
-          reviewComments: 1,
+          reviewed: true,
           createdAt: daysAgo(60),
           updatedAt: daysAgo(20),
         }),
@@ -117,7 +117,7 @@ function pullRequest(overrides: Partial<GitHubPullRequest>): GitHubPullRequest {
     draft: false,
     requestedReviewers: [],
     requestedTeams: [],
-    reviewComments: 0,
+    reviewed: false,
     createdAt: daysAgo(1),
     updatedAt: daysAgo(1),
     ...overrides,

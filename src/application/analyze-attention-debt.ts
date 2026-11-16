@@ -124,13 +124,13 @@ function analyzePullRequest(
   const waitingDays = reviewTargets > 0 ? inactiveDays : ageDays;
   const isWaitingForReview =
     (reviewTargets > 0 && inactiveDays >= config.reviewWaitDays) ||
-    (pullRequest.reviewComments === 0 && ageDays >= config.reviewWaitDays);
+    (!pullRequest.reviewed && ageDays >= config.reviewWaitDays);
 
   if (isWaitingForReview) {
     const reason =
       reviewTargets > 0
         ? `Review requested from ${reviewTargets} reviewer target(s) with no activity for ${inactiveDays} days.`
-        : `Open for ${ageDays} days without review activity.`;
+        : `Open for ${ageDays} days without a review.`;
     return [
       finding(
         pullRequest,

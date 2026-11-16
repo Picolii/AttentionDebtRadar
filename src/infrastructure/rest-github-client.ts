@@ -8,6 +8,7 @@ import type {
 const DEFAULT_API_URL = "https://api.github.com";
 const API_VERSION = "2026-03-10";
 const PAGE_SIZE = 100;
+const SEARCH_RESULT_LIMIT = 1000;
 
 type FetchClient = typeof fetch;
 
@@ -19,6 +20,10 @@ export interface RestGitHubClientOptions {
 
 interface GitHubApiError {
   message?: string;
+}
+
+interface SearchResponse {
+  items?: Array<{ number: number }>;
 }
 
 interface LabelResponse {
@@ -46,9 +51,18 @@ interface PullRequestResponse {
   draft: boolean | null;
   requested_reviewers?: Array<{ login: string }>;
   requested_teams?: Array<{ slug: string }>;
-  review_comments?: number;
   created_at: string;
   updated_at: string;
+}
+
+interface Page<T> {
+  items: T[];
+  truncated: boolean;
+}
+
+interface PaginateOptions<T> {
+  keep?: (item: T) => boolean;
+  extract?: (body: unknown) => T[];
 }
 
 export class RestGitHubClient implements GitHubGateway {
@@ -73,36 +87,80 @@ export class RestGitHubClient implements GitHubGateway {
         `${basePath}/issues?state=open&sort=updated&direction=asc`,
         maxItemsPerType,
         // The issues endpoint also returns pull requests; they must not use up the limit.
-        (issue) => issue.pull_request === undefined,
+        { keep: (issue) => issue.pull_request === undefined },
       ),
-      this.paginate<PullRequestResponse>(
-        `${basePath}/pulls?state=open&sort=updated&direction=asc`,
-        maxItemsPerType,
-      ),
+      this.loadPullRequests(owner, repository, basePath, maxItemsPerType),
     ]);
 
     return {
       issues: issuePage.items.map(mapIssue),
-      pullRequests: pullRequestPage.items.map(mapPullRequest),
+      pullRequests: pullRequestPage.items,
       truncatedIssues: issuePage.truncated,
       truncatedPullRequests: pullRequestPage.truncated,
     };
   }
 
+  private async loadPullRequests(
+    owner: string,
+    repository: string,
+    basePath: string,
+    limit: number,
+  ): Promise<Page<GitHubPullRequest>> {
+    const page = await this.paginate<PullRequestResponse>(
+      `${basePath}/pulls?state=open&sort=updated&direction=asc`,
+      limit,
+    );
+    if (page.items.length === 0) return { items: [], truncated: page.truncated };
+
+    const unreviewed = await this.findUnreviewedPullRequests(owner, repository, limit);
+    return {
+      items: page.items.map((pullRequest) =>
+        mapPullRequest(pullRequest, !unreviewed.has(pullRequest.number)),
+      ),
+      truncated: page.truncated,
+    };
+  }
+
+  /**
+   * The pull request list does not say whether a pull request was reviewed, and
+   * asking for the reviews of each one costs a request per pull request. A single
+   * search returns the open pull requests that have no review yet, in the same
+   * order as the scan, so it covers every scanned pull request up to the search
+   * API's 1000-result ceiling. Beyond that ceiling a pull request counts as
+   * reviewed, which keeps it out of the "waiting for review" finding.
+   */
+  private async findUnreviewedPullRequests(
+    owner: string,
+    repository: string,
+    limit: number,
+  ): Promise<Set<number>> {
+    const query = encodeURIComponent(
+      `repo:${owner}/${repository} is:pr is:open review:none`,
+    );
+    const page = await this.paginate<{ number: number }>(
+      `/search/issues?q=${query}&sort=updated&order=asc`,
+      Math.min(limit, SEARCH_RESULT_LIMIT),
+      { extract: (body) => (body as SearchResponse).items ?? [] },
+    );
+    return new Set(page.items.map((item) => item.number));
+  }
+
   private async paginate<T>(
     path: string,
     limit: number,
-    keep: (item: T) => boolean = () => true,
-  ): Promise<{ items: T[]; truncated: boolean }> {
+    options: PaginateOptions<T> = {},
+  ): Promise<Page<T>> {
+    const keep = options.keep ?? (() => true);
+    const extract = options.extract ?? ((body: unknown) => body as T[]);
     const items: T[] = [];
     const separator = path.includes("?") ? "&" : "?";
     let nextUrl: string | null = `${this.apiUrl}${path}${separator}per_page=${PAGE_SIZE}`;
 
     while (nextUrl && items.length < limit) {
       this.assertSameApiOrigin(nextUrl);
-      const page: { items: T[]; nextUrl: string | null } =
-        await this.requestPage<T>(nextUrl);
-      items.push(...page.items.filter(keep));
+      const page: { body: unknown; nextUrl: string | null } =
+        await this.requestPage(nextUrl);
+      items.push(...extract(page.body).filter(keep));
       nextUrl = page.nextUrl;
     }
 
@@ -112,9 +170,9 @@ export class RestGitHubClient implements GitHubGateway {
     };
   }
 
-  private async requestPage<T>(
+  private async requestPage(
     url: string,
-  ): Promise<{ items: T[]; nextUrl: string | null }> {
+  ): Promise<{ body: unknown; nextUrl: string | null }> {
     const headers: Record<string, string> = {
       Accept: "application/vnd.github+json",
       "User-Agent": "attention-debt-radar",
@@ -130,7 +188,7 @@ export class RestGitHubClient implements GitHubGateway {
       );
     }
     return {
-      items: (await response.json()) as T[],
+      body: (await response.json()) as unknown,
       nextUrl: nextLink(response.headers.get("link")),
     };
   }
@@ -155,7 +213,10 @@ function mapIssue(issue: IssueResponse): GitHubIssue {
   };
 }
 
-function mapPullRequest(pullRequest: PullRequestResponse): GitHubPullRequest {
+function mapPullRequest(
+  pullRequest: PullRequestResponse,
+  reviewed: boolean,
+): GitHubPullRequest {
   return {
     number: pullRequest.number,
     title: pullRequest.title,
@@ -167,7 +228,7 @@ function mapPullRequest(pullRequest: PullRequestResponse): GitHubPullRequest {
       (reviewer) => reviewer.login,
     ),
     requestedTeams: (pullRequest.requested_teams ?? []).map((team) => team.slug),
-    reviewComments: pullRequest.review_comments ?? 0,
+    reviewed,
     createdAt: pullRequest.created_at,
     updatedAt: pullRequest.updated_at,
   };
