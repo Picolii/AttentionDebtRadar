@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AnalyzeAttentionDebt } from "../src/application/analyze-attention-debt.js";
 import type { Clock } from "../src/application/ports.js";
 import { normalizeConfig, parseRepository } from "../src/config/normalize-config.js";
+import type { RadarConfig } from "../src/domain/config.js";
 import type {
   GitHubIssue,
   GitHubPullRequest,
@@ -61,6 +62,101 @@ describe("AnalyzeAttentionDebt", () => {
     });
   });
 
+  it.each([
+    [29, []],
+    [30, ["medium"]],
+    [59, ["medium"]],
+    [60, ["high"]],
+    [119, ["high"]],
+    [120, ["critical"]],
+  ])("grades an issue inactive for %i days as %j", (days, severities) => {
+    const report = analyze({
+      issues: [issue({ comments: 1, createdAt: daysAgo(200), updatedAt: daysAgo(days) })],
+    });
+
+    expect(report.findings.map((finding) => finding.severity)).toEqual(severities);
+  });
+
+  it("prefers the unanswered finding over the inactive one", () => {
+    const report = analyze({
+      issues: [issue({ comments: 0, createdAt: daysAgo(90), updatedAt: daysAgo(90) })],
+    });
+
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]).toMatchObject({
+      kind: "unanswered_issue",
+      severity: "critical",
+      points: 20,
+      ageDays: 90,
+      reason: "Open for 90 days without a response.",
+    });
+  });
+
+  it("does not flag a reviewed pull request that is still active", () => {
+    const report = analyze({
+      pullRequests: [
+        pullRequest({ reviewed: true, createdAt: daysAgo(40), updatedAt: daysAgo(2) }),
+      ],
+    });
+
+    expect(report.findings).toEqual([]);
+  });
+
+  it("flags a reviewed pull request again once a new review is requested", () => {
+    const report = analyze({
+      pullRequests: [
+        pullRequest({
+          reviewed: true,
+          requestedReviewers: ["maintainer"],
+          requestedTeams: ["core"],
+          createdAt: daysAgo(40),
+          updatedAt: daysAgo(6),
+        }),
+      ],
+    });
+
+    expect(report.findings[0]).toMatchObject({
+      kind: "waiting_for_review",
+      severity: "high",
+      reason: "Review requested from 2 reviewer target(s) with no activity for 6 days.",
+    });
+  });
+
+  it("scans draft pull requests when they are not ignored", () => {
+    const snapshot = {
+      pullRequests: [pullRequest({ draft: true, createdAt: daysAgo(5) })],
+    };
+
+    expect(analyze(snapshot).findings).toHaveLength(0);
+    expect(analyze(snapshot, { ignoreDraftPullRequests: false }).findings).toHaveLength(1);
+  });
+
+  it("matches ignored labels without regard to letter case", () => {
+    const report = analyze(
+      { issues: [issue({ labels: ["WontFix"], createdAt: daysAgo(40) })] },
+      { ignoreLabels: ["wontfix"] },
+    );
+
+    expect(report.findings).toEqual([]);
+  });
+
+  it("orders findings by points, then by days without activity", () => {
+    const report = analyze({
+      issues: [
+        issue({ number: 1, comments: 1, createdAt: daysAgo(50), updatedAt: daysAgo(35) }),
+        issue({ number: 2, comments: 1, createdAt: daysAgo(50), updatedAt: daysAgo(45) }),
+        issue({ number: 3, comments: 0, createdAt: daysAgo(8), updatedAt: daysAgo(8) }),
+      ],
+    });
+
+    expect(report.findings.map((finding) => finding.number)).toEqual([3, 2, 1]);
+  });
+
+  it("reports whether either list was truncated", () => {
+    expect(analyze({ truncatedPullRequests: true }).summary.truncated).toBe(true);
+    expect(analyze({}).summary.truncated).toBe(false);
+  });
+
   it("leaves out items opened by ignored authors, whatever the letter case", () => {
     const analyzer = new AnalyzeAttentionDebt(fixedClock());
     const config = normalizeConfig({
@@ -115,6 +211,24 @@ const NOW = new Date("2026-08-05T12:00:00.000Z");
 
 function fixedClock(): Clock {
   return { now: () => NOW };
+}
+
+function analyze(
+  snapshot: Partial<RepositorySnapshot>,
+  overrides: Partial<RadarConfig> = {},
+) {
+  const config = normalizeConfig({ repository: "octocat/Hello-World", ...overrides });
+  return new AnalyzeAttentionDebt(fixedClock()).execute(
+    {
+      issues: [],
+      pullRequests: [],
+      truncatedIssues: false,
+      truncatedPullRequests: false,
+      ...snapshot,
+    },
+    config,
+    parseRepository(config.repository),
+  );
 }
 
 function daysAgo(days: number): string {
