@@ -15,7 +15,22 @@ const DEFAULTS: Omit<RadarConfig, "repository"> = {
   ignoreLabels: ["no-radar", "wontfix"],
 };
 
+const KNOWN_FIELDS = new Set<string>(["repository", "$schema", ...Object.keys(DEFAULTS)]);
+
+const REPOSITORY_FORMAT_ERROR =
+  'Config field "repository" must use the "owner/name" format.';
+const GITHUB_URL_PREFIX = /^https?:\/\/github\.com\//i;
+const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
+
 export function normalizeConfig(input: RadarConfigInput): RadarConfig {
+  const unknownFields = Object.keys(input).filter((field) => !KNOWN_FIELDS.has(field));
+  if (unknownFields.length > 0) {
+    throw new Error(
+      `Unknown config field(s): ${unknownFields.map((field) => `"${field}"`).join(", ")}.`,
+    );
+  }
+
   const repository = parseRepository(input.repository).fullName;
 
   return {
@@ -56,16 +71,28 @@ export function normalizeConfig(input: RadarConfigInput): RadarConfig {
 }
 
 export function parseRepository(value: unknown): RepositoryRef {
-  if (typeof value !== "string") {
-    throw new Error('Config field "repository" must use the "owner/name" format.');
+  if (typeof value !== "string") throw new Error(REPOSITORY_FORMAT_ERROR);
+
+  // Accept a pasted repository URL as well as the short form.
+  const parts = value
+    .trim()
+    .replace(GITHUB_URL_PREFIX, "")
+    .replace(/\/$/, "")
+    .replace(/\.git$/, "")
+    .split("/");
+  const [owner, name] = parts;
+  if (
+    parts.length !== 2 ||
+    owner === undefined ||
+    name === undefined ||
+    !OWNER_PATTERN.test(owner) ||
+    !NAME_PATTERN.test(name) ||
+    name === "." ||
+    name === ".."
+  ) {
+    throw new Error(REPOSITORY_FORMAT_ERROR);
   }
 
-  const parts = value.trim().split("/");
-  if (parts.length !== 2 || parts.some((part) => part.trim() === "")) {
-    throw new Error('Config field "repository" must use the "owner/name" format.');
-  }
-
-  const [owner, name] = parts as [string, string];
   return { owner, name, fullName: `${owner}/${name}` };
 }
 
