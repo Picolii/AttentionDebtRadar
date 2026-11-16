@@ -72,6 +72,8 @@ export class RestGitHubClient implements GitHubGateway {
       this.paginate<IssueResponse>(
         `${basePath}/issues?state=open&sort=updated&direction=asc`,
         maxItemsPerType,
+        // The issues endpoint also returns pull requests; they must not use up the limit.
+        (issue) => issue.pull_request === undefined,
       ),
       this.paginate<PullRequestResponse>(
         `${basePath}/pulls?state=open&sort=updated&direction=asc`,
@@ -80,9 +82,7 @@ export class RestGitHubClient implements GitHubGateway {
     ]);
 
     return {
-      issues: issuePage.items
-        .filter((issue) => issue.pull_request === undefined)
-        .map(mapIssue),
+      issues: issuePage.items.map(mapIssue),
       pullRequests: pullRequestPage.items.map(mapPullRequest),
       truncatedIssues: issuePage.truncated,
       truncatedPullRequests: pullRequestPage.truncated,
@@ -92,17 +92,17 @@ export class RestGitHubClient implements GitHubGateway {
   private async paginate<T>(
     path: string,
     limit: number,
+    keep: (item: T) => boolean = () => true,
   ): Promise<{ items: T[]; truncated: boolean }> {
     const items: T[] = [];
     const separator = path.includes("?") ? "&" : "?";
-    const pageSize = Math.min(PAGE_SIZE, limit);
-    let nextUrl: string | null = `${this.apiUrl}${path}${separator}per_page=${pageSize}`;
+    let nextUrl: string | null = `${this.apiUrl}${path}${separator}per_page=${PAGE_SIZE}`;
 
     while (nextUrl && items.length < limit) {
       this.assertSameApiOrigin(nextUrl);
       const page: { items: T[]; nextUrl: string | null } =
         await this.requestPage<T>(nextUrl);
-      items.push(...page.items);
+      items.push(...page.items.filter(keep));
       nextUrl = page.nextUrl;
     }
 

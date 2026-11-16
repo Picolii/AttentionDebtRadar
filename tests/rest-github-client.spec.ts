@@ -92,6 +92,34 @@ describe("RestGitHubClient", () => {
     expect(snapshot.issues.map((issue) => issue.number)).toEqual([1, 2]);
     expect(fetchClient).toHaveBeenCalledTimes(3);
   });
+
+  it("does not let pull requests use up the issue limit", async () => {
+    const fetchClient = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("/pulls?")) return Response.json([]);
+      if (url.includes("page=2")) {
+        return Response.json([issueResponse(3), issueResponse(4), issueResponse(5)]);
+      }
+
+      return Response.json(
+        [
+          { ...issueResponse(1), pull_request: {} },
+          { ...issueResponse(2), pull_request: {} },
+        ],
+        {
+          headers: {
+            Link: '<https://api.github.com/repos/acme/api/issues?state=open&page=2>; rel="next"',
+          },
+        },
+      );
+    }) as unknown as typeof fetch;
+    const client = new RestGitHubClient({ fetchClient });
+
+    const snapshot = await client.getRepositorySnapshot("acme", "api", 2);
+
+    expect(snapshot.issues.map((issue) => issue.number)).toEqual([3, 4]);
+    expect(snapshot.truncatedIssues).toBe(true);
+  });
 });
 
 function issueResponse(number: number) {
