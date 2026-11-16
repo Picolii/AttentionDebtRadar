@@ -183,6 +183,9 @@ export class RestGitHubClient implements GitHubGateway {
     const response = await this.fetchClient(url, { headers });
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as GitHubApiError;
+      if (isRateLimited(response)) {
+        throw new Error(rateLimitMessage(response, this.token !== undefined));
+      }
       throw new Error(
         `GitHub API request failed (${response.status}): ${body.message ?? response.statusText}`,
       );
@@ -236,6 +239,30 @@ function mapPullRequest(
 
 function mapLabels(labels: Array<LabelResponse | string>): string[] {
   return labels.map((label) => (typeof label === "string" ? label : label.name));
+}
+
+function isRateLimited(response: Response): boolean {
+  if (response.status === 429) return true;
+  return (
+    response.status === 403 &&
+    (response.headers.get("x-ratelimit-remaining") === "0" ||
+      response.headers.has("retry-after"))
+  );
+}
+
+function rateLimitMessage(response: Response, authenticated: boolean): string {
+  const retryAfter = Number(response.headers.get("retry-after"));
+  const reset = Number(response.headers.get("x-ratelimit-reset"));
+  let when = "";
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    when = ` Retry in ${Math.ceil(retryAfter)} seconds.`;
+  } else if (Number.isFinite(reset) && reset > 0) {
+    when = ` The limit resets at ${new Date(reset * 1000).toISOString()}.`;
+  }
+  const hint = authenticated
+    ? ""
+    : " Set GITHUB_TOKEN to raise the limit.";
+  return `GitHub API rate limit exceeded (${response.status}).${when}${hint}`;
 }
 
 function nextLink(header: string | null): string | null {

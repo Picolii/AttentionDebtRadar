@@ -105,6 +105,48 @@ describe("RestGitHubClient", () => {
     );
   });
 
+  it("explains a primary rate limit and suggests a token", async () => {
+    const fetchClient = fakeFetch(() =>
+      Response.json(
+        { message: "API rate limit exceeded for 203.0.113.7." },
+        {
+          status: 403,
+          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1785931200" },
+        },
+      ),
+    );
+    const client = new RestGitHubClient({ fetchClient });
+
+    await expect(client.getRepositorySnapshot("acme", "api", 500)).rejects.toThrow(
+      "GitHub API rate limit exceeded (403). The limit resets at 2026-08-05T12:00:00.000Z. Set GITHUB_TOKEN to raise the limit.",
+    );
+  });
+
+  it("reports the retry delay of a secondary rate limit", async () => {
+    const fetchClient = fakeFetch(() =>
+      Response.json({ message: "Slow down" }, { status: 429, headers: { "retry-after": "30" } }),
+    );
+    const client = new RestGitHubClient({ fetchClient, token: "test-token" });
+
+    await expect(client.getRepositorySnapshot("acme", "api", 500)).rejects.toThrow(
+      /^GitHub API rate limit exceeded \(429\)\. Retry in 30 seconds\.$/,
+    );
+  });
+
+  it("keeps a plain permission error distinct from a rate limit", async () => {
+    const fetchClient = fakeFetch(() =>
+      Response.json(
+        { message: "Resource not accessible by integration" },
+        { status: 403, headers: { "x-ratelimit-remaining": "4999" } },
+      ),
+    );
+    const client = new RestGitHubClient({ fetchClient, token: "test-token" });
+
+    await expect(client.getRepositorySnapshot("acme", "api", 500)).rejects.toThrow(
+      "GitHub API request failed (403): Resource not accessible by integration",
+    );
+  });
+
   it("follows cursor pagination from the Link header", async () => {
     const fetchClient = fakeFetch(
       noPullRequests,
