@@ -77,13 +77,13 @@ export function renderHtmlDashboard(
     .join("");
 
   return `<!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="antigravity" data-bg-style="ambient">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Attention Debt Radar — ${safeRepo}</title>
   <style>
-    :root {
+    :root, html[data-theme="midnight"] {
       --bg: #09090b;
       --bg-elevated: #111114;
       --bg-subtle: #18181b;
@@ -97,8 +97,79 @@ export function renderHtmlDashboard(
       --brand-soft: rgba(59, 130, 246, 0.14);
       --accent: #ef4444;
       --accent-soft: rgba(239, 68, 68, 0.14);
+      --glow-1: rgba(59, 130, 246, 0.14);
+      --glow-2: rgba(139, 92, 246, 0.10);
+      --pattern-color: rgba(255, 255, 255, 0.045);
       --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.25);
       --radius: 14px;
+    }
+    html[data-theme="antigravity"] {
+      --bg: #070a12;
+      --bg-elevated: rgba(15, 20, 34, 0.88);
+      --bg-subtle: rgba(24, 32, 54, 0.82);
+      --bg-hover: rgba(34, 45, 74, 0.88);
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --brand: #38bdf8;
+      --brand-soft: rgba(56, 189, 248, 0.15);
+      --glow-1: rgba(56, 189, 248, 0.16);
+      --glow-2: rgba(129, 140, 248, 0.15);
+      --pattern-color: rgba(148, 163, 184, 0.075);
+      --shadow: 0 2px 4px rgba(0, 0, 0, 0.4), 0 14px 36px rgba(0, 0, 0, 0.32);
+    }
+    html[data-theme="vscode"] {
+      --bg: #1e1e1e;
+      --bg-elevated: #252526;
+      --bg-subtle: #2d2d30;
+      --bg-hover: #37373d;
+      --border: #3c3c3c;
+      --border-strong: #525252;
+      --text: #cccccc;
+      --text-secondary: #9d9d9d;
+      --text-muted: #7a7a7a;
+      --brand: #007acc;
+      --brand-soft: rgba(0, 122, 204, 0.18);
+      --glow-1: rgba(0, 122, 204, 0.14);
+      --glow-2: rgba(78, 201, 176, 0.08);
+      --pattern-color: rgba(255, 255, 255, 0.04);
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+    html[data-theme="tokyo"] {
+      --bg: #1a1b26;
+      --bg-elevated: #24283b;
+      --bg-subtle: #1f2335;
+      --bg-hover: #292e42;
+      --border: #3b4261;
+      --border-strong: #545c7e;
+      --text: #c0caf5;
+      --text-secondary: #9aa5ce;
+      --text-muted: #565f89;
+      --brand: #7aa2f7;
+      --brand-soft: rgba(122, 162, 247, 0.16);
+      --glow-1: rgba(122, 162, 247, 0.15);
+      --glow-2: rgba(187, 154, 247, 0.13);
+      --pattern-color: rgba(192, 202, 245, 0.055);
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.32);
+    }
+    html[data-theme="catppuccin"] {
+      --bg: #1e1e2e;
+      --bg-elevated: #262637;
+      --bg-subtle: #313244;
+      --bg-hover: #3b3d54;
+      --border: #45475a;
+      --border-strong: #585b70;
+      --text: #cdd6f4;
+      --text-secondary: #a6adc8;
+      --text-muted: #7f849c;
+      --brand: #cba6f7;
+      --brand-soft: rgba(203, 166, 247, 0.16);
+      --glow-1: rgba(203, 166, 247, 0.15);
+      --glow-2: rgba(137, 180, 250, 0.12);
+      --pattern-color: rgba(205, 214, 244, 0.05);
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
     }
     html[data-theme="light"] {
       --bg: #f8fafc;
@@ -110,16 +181,47 @@ export function renderHtmlDashboard(
       --text: #0f172a;
       --text-secondary: #475569;
       --text-muted: #64748b;
+      --brand: #2563eb;
+      --brand-soft: rgba(37, 99, 235, 0.12);
+      --glow-1: rgba(59, 130, 246, 0.12);
+      --glow-2: rgba(168, 85, 247, 0.08);
+      --pattern-color: rgba(15, 23, 42, 0.055);
       --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.04);
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      min-height: 100vh;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      background-color: var(--bg);
       color: var(--text);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    body.drawer-open { overflow: hidden; }
+    html[data-bg-style="ambient"] body {
+      background-image:
+        radial-gradient(ellipse 68% 45% at 15% -5%, var(--glow-1), transparent 65%),
+        radial-gradient(ellipse 55% 40% at 88% 5%, var(--glow-2), transparent 60%);
+      background-attachment: fixed;
+    }
+    html[data-bg-style="grid"] body {
+      background-image:
+        linear-gradient(to right, var(--pattern-color) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--pattern-color) 1px, transparent 1px);
+      background-size: 28px 28px;
+      background-attachment: fixed;
+    }
+    html[data-bg-style="dots"] body {
+      background-image:
+        radial-gradient(var(--pattern-color) 1.3px, transparent 1.3px),
+        radial-gradient(ellipse 65% 40% at 50% -10%, var(--glow-1), transparent 65%);
+      background-size: 20px 20px, 100% 100%;
+      background-attachment: fixed;
+    }
+    html[data-bg-style="solid"] body {
+      background-image: none;
     }
     button, input, select { font-family: inherit; }
 
@@ -462,43 +564,137 @@ export function renderHtmlDashboard(
 
     /* Customize Slide-Over Drawer */
     .drawer-backdrop {
-      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 50;
-      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(5px); z-index: 50;
+      opacity: 0; pointer-events: none; transition: opacity 0.22s ease;
     }
     .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
     .drawer {
-      position: fixed; top: 0; right: 0; bottom: 0; width: 390px; max-width: 92vw;
+      position: fixed; top: 0; right: 0; bottom: 0; width: 420px; max-width: 94vw;
       background: var(--bg-elevated); border-left: 1px solid var(--border);
-      z-index: 60; transform: translateX(100%); transition: transform 0.22s ease;
-      display: flex; flex-direction: column; box-shadow: -12px 0 36px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(20px);
+      z-index: 60; transform: translateX(100%); transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex; flex-direction: column; box-shadow: -16px 0 48px rgba(0, 0, 0, 0.45);
     }
     .drawer.open { transform: translateX(0); }
     .drawer-header {
-      padding: 16px 20px; border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 22px 14px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 14px; flex-shrink: 0;
     }
-    .drawer-header h3 { margin: 0; font-size: 15px; font-weight: 700; }
-    .drawer-body { padding: 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 20px; }
+    .drawer-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .drawer-header h3 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .drawer-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .icon-close {
+      width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-subtle); color: var(--text-secondary); cursor: pointer;
+      display: grid; place-items: center; font-size: 16px; line-height: 1; transition: all 0.15s;
+    }
+    .icon-close:hover { background: var(--bg-hover); color: var(--text); border-color: var(--border-strong); }
+    .drawer-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 9px; padding: 3px;
+    }
+    .drawer-tab {
+      border: none; background: transparent; color: var(--text-secondary);
+      padding: 7px 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .drawer-tab.active {
+      background: var(--bg-elevated); color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+    .drawer-body {
+      padding: 20px 22px; overflow-y: auto; overscroll-behavior: contain;
+      flex: 1; display: flex; flex-direction: column; gap: 22px;
+    }
+    .drawer-panel { display: flex; flex-direction: column; gap: 20px; }
+    .drawer-group {
+      background: var(--bg-subtle); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+    }
     .drawer-section-title {
       font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
-      color: var(--text-muted); margin-bottom: 10px;
+      color: var(--text-muted); margin-bottom: 12px;
     }
-    .slider-row { margin-bottom: 12px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
-    .slider-val { font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
-    input[type="range"] { width: 100%; accent-color: var(--brand); cursor: pointer; }
-    .field-label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; }
+    .slider-row { margin-bottom: 14px; }
+    .slider-row:last-child { margin-bottom: 0; }
+    .slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
+    .slider-val {
+      font-size: 11.5px; font-weight: 700; color: var(--brand); background: var(--brand-soft);
+      padding: 2px 8px; border-radius: 6px; font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 5px;
+      border-radius: 999px; background: var(--border); outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 16px; height: 16px;
+      border-radius: 50%; background: var(--brand); border: 2px solid var(--bg-elevated);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px; height: 16px; border-radius: 50%; background: var(--brand);
+      border: 2px solid var(--bg-elevated); cursor: pointer;
+    }
+    .field-label { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin: 10px 0 5px; }
     .text-input {
-      width: 100%; background: var(--bg-subtle); border: 1px solid var(--border);
-      color: var(--text); padding: 8px 10px; border-radius: 8px; font-size: 12.5px; margin-bottom: 10px;
+      width: 100%; background: var(--bg-elevated); border: 1px solid var(--border);
+      color: var(--text); padding: 8px 11px; border-radius: 8px; font-size: 12.5px;
     }
     .text-input:focus { outline: none; border-color: var(--brand); }
+
+    /* Styled Pill Switch */
     .toggle-row {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 13px; padding: 6px 0; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 13px; padding: 7px 0; cursor: pointer; user-select: none;
     }
+    .switch { position: relative; display: inline-block; width: 38px; height: 22px; flex-shrink: 0; }
+    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .switch-track {
+      position: absolute; inset: 0; border-radius: 999px; background: var(--border-strong);
+      transition: background 0.18s;
+    }
+    .switch-track::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px;
+      border-radius: 50%; background: #fff; transition: transform 0.18s;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+    .switch input:checked + .switch-track { background: var(--brand); }
+    .switch input:checked + .switch-track::after { transform: translateX(16px); }
+
+    /* Theme Swatch Gallery */
+    .theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .theme-card {
+      display: flex; align-items: center; gap: 10px; text-align: left;
+      background: var(--bg-elevated); border: 1.5px solid var(--border);
+      border-radius: 10px; padding: 9px 10px; color: var(--text); cursor: pointer;
+      transition: all 0.15s;
+    }
+    .theme-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .theme-card.active { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+    .theme-swatch {
+      width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+      border: 1px solid rgba(148, 163, 184, 0.25); position: relative; overflow: hidden;
+    }
+    .theme-swatch-accent {
+      position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 4px 0 0 0;
+    }
+    .theme-name { font-size: 12px; font-weight: 600; line-height: 1.2; }
+    .theme-tag { font-size: 10px; color: var(--text-muted); }
+
+    /* Background Pattern Picker */
+    .bg-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .bg-btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      background: var(--bg-elevated); border: 1.5px solid var(--border);
+      color: var(--text-secondary); padding: 9px 10px; border-radius: 9px;
+      font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    }
+    .bg-btn:hover { border-color: var(--border-strong); color: var(--text); }
+    .bg-btn.active { border-color: var(--brand); color: var(--text); background: var(--brand-soft); }
+
     .drawer-footer {
-      padding: 14px 20px; border-top: 1px solid var(--border);
+      padding: 14px 22px; border-top: 1px solid var(--border); flex-shrink: 0;
       display: flex; flex-direction: column; gap: 8px; background: var(--bg-subtle);
     }
     .drawer-footer-row { display: flex; gap: 8px; }
@@ -698,54 +894,109 @@ export function renderHtmlDashboard(
   <div class="drawer-backdrop" id="drawer-backdrop"></div>
   <aside class="drawer" id="drawer" aria-label="Customize dashboard and scoring rules">
     <div class="drawer-header">
-      <h3>Customize &amp; Live Rules</h3>
-      <button class="btn" id="close-drawer" type="button">Close</button>
+      <div class="drawer-title-row">
+        <div>
+          <h3>Customize &amp; Live Rules</h3>
+          <div class="drawer-sub">Tune thresholds, themes, and workspace layout</div>
+        </div>
+        <button class="icon-close" id="close-drawer" type="button" aria-label="Close panel">×</button>
+      </div>
+      <div class="drawer-tabs" role="tablist">
+        <button class="drawer-tab active" type="button" data-drawer-tab="rules">Scoring Rules</button>
+        <button class="drawer-tab" type="button" data-drawer-tab="appearance">Appearance</button>
+      </div>
     </div>
+
     <div class="drawer-body">
-      <div>
-        <div class="drawer-section-title">Threshold Simulator (Live)</div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Unanswered Issue</span><span class="slider-val" id="val-unansweredIssueDays"></span></div>
-          <input type="range" id="cfg-unansweredIssueDays" min="1" max="60" />
+      <div class="drawer-panel" id="panel-rules">
+        <div class="drawer-group">
+          <div class="drawer-section-title">Threshold Simulator (Live)</div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Unanswered Issue</span><span class="slider-val" id="val-unansweredIssueDays"></span></div>
+            <input type="range" id="cfg-unansweredIssueDays" min="1" max="60" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Stale Issue</span><span class="slider-val" id="val-staleIssueDays"></span></div>
+            <input type="range" id="cfg-staleIssueDays" min="7" max="365" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>PR Waiting for Review</span><span class="slider-val" id="val-reviewWaitDays"></span></div>
+            <input type="range" id="cfg-reviewWaitDays" min="1" max="30" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Approved PR Unmerged</span><span class="slider-val" id="val-approvedPullRequestDays"></span></div>
+            <input type="range" id="cfg-approvedPullRequestDays" min="1" max="30" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-head"><span>Stale Pull Request</span><span class="slider-val" id="val-stalePullRequestDays"></span></div>
+            <input type="range" id="cfg-stalePullRequestDays" min="3" max="120" />
+          </div>
         </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Stale Issue</span><span class="slider-val" id="val-staleIssueDays"></span></div>
-          <input type="range" id="cfg-staleIssueDays" min="7" max="365" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>PR Waiting for Review</span><span class="slider-val" id="val-reviewWaitDays"></span></div>
-          <input type="range" id="cfg-reviewWaitDays" min="1" max="30" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Approved PR Unmerged</span><span class="slider-val" id="val-approvedPullRequestDays"></span></div>
-          <input type="range" id="cfg-approvedPullRequestDays" min="1" max="30" />
-        </div>
-        <div class="slider-row">
-          <div class="slider-head"><span>Stale Pull Request</span><span class="slider-val" id="val-stalePullRequestDays"></span></div>
-          <input type="range" id="cfg-stalePullRequestDays" min="3" max="120" />
+
+        <div class="drawer-group">
+          <div class="drawer-section-title">Exclusions</div>
+          <label class="toggle-row">
+            <span>Ignore draft pull requests</span>
+            <span class="switch"><input type="checkbox" id="cfg-ignoreDraftPullRequests" /><span class="switch-track"></span></span>
+          </label>
+          <label class="field-label" for="cfg-ignoreLabels">Ignore labels (comma-separated)</label>
+          <input class="text-input" id="cfg-ignoreLabels" type="text" placeholder="no-radar, wontfix, enhancement" />
+          <label class="field-label" for="cfg-ignoreAuthors">Ignore authors (comma-separated)</label>
+          <input class="text-input" id="cfg-ignoreAuthors" type="text" placeholder="dependabot[bot], renovate[bot]" />
         </div>
       </div>
 
-      <div>
-        <div class="drawer-section-title">Exclusions</div>
-        <label class="toggle-row">
-          <span>Ignore draft pull requests</span>
-          <input type="checkbox" id="cfg-ignoreDraftPullRequests" />
-        </label>
-        <label class="field-label" for="cfg-ignoreLabels">Ignore labels (comma-separated)</label>
-        <input class="text-input" id="cfg-ignoreLabels" type="text" placeholder="no-radar, wontfix, enhancement" />
-        <label class="field-label" for="cfg-ignoreAuthors">Ignore authors (comma-separated)</label>
-        <input class="text-input" id="cfg-ignoreAuthors" type="text" placeholder="dependabot[bot], renovate[bot]" />
-      </div>
+      <div class="drawer-panel hidden" id="panel-appearance">
+        <div class="drawer-group">
+          <div class="drawer-section-title">Color Theme</div>
+          <div class="theme-grid" id="theme-grid">
+            <button class="theme-card" type="button" data-set-theme="antigravity">
+              <span class="theme-swatch" style="background:#070a12"><span class="theme-swatch-accent" style="background:#38bdf8"></span></span>
+              <span><div class="theme-name">Antigravity</div><div class="theme-tag">Obsidian Glow</div></span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="vscode">
+              <span class="theme-swatch" style="background:#1e1e1e"><span class="theme-swatch-accent" style="background:#007acc"></span></span>
+              <span><div class="theme-name">VS Code Dark+</div><div class="theme-tag">Classic Editor</div></span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="midnight">
+              <span class="theme-swatch" style="background:#09090b"><span class="theme-swatch-accent" style="background:#3b82f6"></span></span>
+              <span><div class="theme-name">Midnight Zinc</div><div class="theme-tag">Minimal Dark</div></span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="tokyo">
+              <span class="theme-swatch" style="background:#1a1b26"><span class="theme-swatch-accent" style="background:#7aa2f7"></span></span>
+              <span><div class="theme-name">Tokyo Night</div><div class="theme-tag">Deep Indigo</div></span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="catppuccin">
+              <span class="theme-swatch" style="background:#1e1e2e"><span class="theme-swatch-accent" style="background:#cba6f7"></span></span>
+              <span><div class="theme-name">Catppuccin</div><div class="theme-tag">Mocha Pastel</div></span>
+            </button>
+            <button class="theme-card" type="button" data-set-theme="light">
+              <span class="theme-swatch" style="background:#f8fafc"><span class="theme-swatch-accent" style="background:#2563eb"></span></span>
+              <span><div class="theme-name">Daylight</div><div class="theme-tag">Clean Light</div></span>
+            </button>
+          </div>
+        </div>
 
-      <div>
-        <div class="drawer-section-title">Visible Panels</div>
-        <label class="toggle-row"><span>Recommended Actions</span><input type="checkbox" data-widget="widget-actions" checked /></label>
-        <label class="toggle-row"><span>Signal Mix &amp; Aging</span><input type="checkbox" data-widget="widget-aging" checked /></label>
-        <label class="toggle-row"><span>Labels &amp; Contributors</span><input type="checkbox" data-widget="widget-insights" checked /></label>
-        <label class="toggle-row"><span>KPI Metrics Strip</span><input type="checkbox" data-widget="widget-kpis" checked /></label>
+        <div class="drawer-group">
+          <div class="drawer-section-title">Background Style</div>
+          <div class="bg-grid" id="bg-grid">
+            <button class="bg-btn" type="button" data-set-bg="ambient">Ambient Glow</button>
+            <button class="bg-btn" type="button" data-set-bg="dots">Dot Matrix</button>
+            <button class="bg-btn" type="button" data-set-bg="grid">Engineering Grid</button>
+            <button class="bg-btn" type="button" data-set-bg="solid">Solid Flat</button>
+          </div>
+        </div>
+
+        <div class="drawer-group">
+          <div class="drawer-section-title">Visible Panels</div>
+          <label class="toggle-row"><span>Recommended Actions</span><span class="switch"><input type="checkbox" data-widget="widget-actions" checked /><span class="switch-track"></span></span></label>
+          <label class="toggle-row"><span>Signal Mix &amp; Aging</span><span class="switch"><input type="checkbox" data-widget="widget-aging" checked /><span class="switch-track"></span></span></label>
+          <label class="toggle-row"><span>Labels &amp; Contributors</span><span class="switch"><input type="checkbox" data-widget="widget-insights" checked /><span class="switch-track"></span></span></label>
+          <label class="toggle-row"><span>KPI Metrics Strip</span><span class="switch"><input type="checkbox" data-widget="widget-kpis" checked /><span class="switch-track"></span></span></label>
+        </div>
       </div>
     </div>
+
     <div class="drawer-footer">
       <div class="drawer-footer-row">
         <button class="btn btn-primary" id="copy-config" type="button">Copy radar.config.json</button>
@@ -812,6 +1063,7 @@ export function renderHtmlDashboard(
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
           theme: document.documentElement.dataset.theme,
+          bgStyle: document.documentElement.dataset.bgStyle,
           density: ui.density,
           triaged: Array.from(triaged),
           widgets: getWidgetPrefs(),
@@ -1289,13 +1541,31 @@ export function renderHtmlDashboard(
       renderAll();
     });
 
-    // Drawer open/close
+    // Drawer open/close + body scroll lock + Escape key + tabs
     const drawer = document.getElementById("drawer");
     const backdrop = document.getElementById("drawer-backdrop");
-    function setDrawer(open) { drawer.classList.toggle("open", open); backdrop.classList.toggle("open", open); }
+    function setDrawer(open, tab) {
+      drawer.classList.toggle("open", open);
+      backdrop.classList.toggle("open", open);
+      document.body.classList.toggle("drawer-open", open);
+      if (tab) setDrawerTab(tab);
+    }
+    function setDrawerTab(tab) {
+      document.querySelectorAll("[data-drawer-tab]").forEach((btn) =>
+        btn.classList.toggle("active", btn.dataset.drawerTab === tab),
+      );
+      document.getElementById("panel-rules").classList.toggle("hidden", tab !== "rules");
+      document.getElementById("panel-appearance").classList.toggle("hidden", tab !== "appearance");
+    }
+    document.querySelectorAll("[data-drawer-tab]").forEach((btn) =>
+      btn.addEventListener("click", () => setDrawerTab(btn.dataset.drawerTab)),
+    );
     document.getElementById("open-drawer").addEventListener("click", () => setDrawer(true));
     document.getElementById("close-drawer").addEventListener("click", () => setDrawer(false));
     backdrop.addEventListener("click", () => setDrawer(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && drawer.classList.contains("open")) setDrawer(false);
+    });
 
     // Config export & reset
     function exportConfigText() {
@@ -1317,17 +1587,38 @@ export function renderHtmlDashboard(
       renderAll();
     });
 
-    // Theme, Markdown, JSON export
+    // Themes & Background Styles
+    const VALID_THEMES = ["antigravity", "vscode", "midnight", "tokyo", "catppuccin", "light"];
+    const VALID_BGS = ["ambient", "dots", "grid", "solid"];
+    const THEME_LABELS = { antigravity: "Antigravity", vscode: "VS Code", midnight: "Midnight", tokyo: "Tokyo Night", catppuccin: "Catppuccin", light: "Daylight" };
     const themeBtn = document.getElementById("theme-toggle");
+
     function setTheme(theme) {
-      document.documentElement.dataset.theme = theme;
-      themeBtn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+      const safe = VALID_THEMES.includes(theme) ? theme : "antigravity";
+      document.documentElement.dataset.theme = safe;
+      themeBtn.textContent = "Theme: " + THEME_LABELS[safe];
+      document.querySelectorAll("[data-set-theme]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.setTheme === safe),
+      );
     }
-    if (savedPrefs.theme === "light" || savedPrefs.theme === "dark") setTheme(savedPrefs.theme);
-    themeBtn.addEventListener("click", () => {
-      setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-      savePrefs();
-    });
+    function setBgStyle(style) {
+      const safe = VALID_BGS.includes(style) ? style : "ambient";
+      document.documentElement.dataset.bgStyle = safe;
+      document.querySelectorAll("[data-set-bg]").forEach((b) =>
+        b.classList.toggle("active", b.dataset.setBg === safe),
+      );
+    }
+
+    setTheme(savedPrefs.theme || "antigravity");
+    setBgStyle(savedPrefs.bgStyle || "ambient");
+
+    themeBtn.addEventListener("click", () => setDrawer(true, "appearance"));
+    document.querySelectorAll("[data-set-theme]").forEach((btn) =>
+      btn.addEventListener("click", () => { setTheme(btn.dataset.setTheme); savePrefs(); }),
+    );
+    document.querySelectorAll("[data-set-bg]").forEach((btn) =>
+      btn.addEventListener("click", () => { setBgStyle(btn.dataset.setBg); savePrefs(); }),
+    );
 
     document.getElementById("copy-md").addEventListener("click", async (e) => {
       try {
