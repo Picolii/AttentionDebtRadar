@@ -53,10 +53,12 @@ describe("AnalyzeAttentionDebt", () => {
       truncated: false,
       findings: 4,
       totalPoints: 42,
+      medianInactiveDays: 14,
       byKind: {
         unanswered_issue: 1,
         stale_issue: 1,
         waiting_for_review: 1,
+        approved_unmerged_pr: 0,
         stale_pull_request: 1,
       },
     });
@@ -204,6 +206,63 @@ describe("AnalyzeAttentionDebt", () => {
     expect(report.score).toBe(100);
     expect(report.summary.totalPoints).toBe(120);
     expect(report.grade).toBe("critical");
+  });
+
+  it("flags approved pull requests sitting unmerged past approvedPullRequestDays", () => {
+    const report = analyze({
+      pullRequests: [
+        pullRequest({
+          number: 10,
+          reviewed: true,
+          reviewDecision: "APPROVED",
+          createdAt: daysAgo(12),
+          updatedAt: daysAgo(6),
+        }),
+      ],
+    });
+
+    expect(report.findings[0]).toMatchObject({
+      kind: "approved_unmerged_pr",
+      severity: "high",
+      points: 15,
+      reason: "Approved pull request waiting to merge for 6 days.",
+    });
+  });
+
+  it("does not flag CHANGES_REQUESTED pull requests as waiting for maintainer review", () => {
+    const report = analyze({
+      pullRequests: [
+        pullRequest({
+          number: 11,
+          reviewed: true,
+          reviewDecision: "CHANGES_REQUESTED",
+          createdAt: daysAgo(10),
+          updatedAt: daysAgo(5),
+        }),
+      ],
+    });
+
+    expect(report.findings).toEqual([]);
+  });
+
+  it("flags issues with only non-maintainer comments when maintainerReplied is false", () => {
+    const report = analyze({
+      issues: [
+        issue({
+          number: 12,
+          comments: 3,
+          maintainerReplied: false,
+          createdAt: daysAgo(10),
+          updatedAt: daysAgo(2),
+        }),
+      ],
+    });
+
+    expect(report.findings[0]).toMatchObject({
+      kind: "unanswered_issue",
+      severity: "medium",
+      reason: "Open for 10 days without a maintainer response.",
+    });
   });
 });
 

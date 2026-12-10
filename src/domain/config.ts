@@ -4,6 +4,7 @@ export interface RadarConfig {
   unansweredIssueDays: number;
   staleIssueDays: number;
   reviewWaitDays: number;
+  approvedPullRequestDays: number;
   stalePullRequestDays: number;
   maxItemsPerType: number;
   ignoreDraftPullRequests: boolean;

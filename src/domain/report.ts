@@ -2,6 +2,7 @@ export const FINDING_KINDS = [
   "unanswered_issue",
   "stale_issue",
   "waiting_for_review",
+  "approved_unmerged_pr",
   "stale_pull_request",
 ] as const;
 
@@ -23,6 +24,23 @@ export interface AttentionFinding {
   reason: string;
 }
 
+export interface ReportTrend {
+  previousGeneratedAt: string;
+  previousScore: number;
+  scoreDelta: number;
+  totalPointsDelta: number;
+  findingsDelta: number;
+  newFindings: number;
+  resolvedFindings: number;
+}
+
+export interface ShieldsBadge {
+  schemaVersion: 1;
+  label: string;
+  message: string;
+  color: "brightgreen" | "yellow" | "orange" | "red";
+}
+
 export interface AttentionDebtReport {
   schemaVersion: 1;
   generatedAt: string;
@@ -36,7 +54,10 @@ export interface AttentionDebtReport {
     findings: number;
     /** Sum of all finding points before the score is capped at 100. */
     totalPoints: number;
+    /** Median inactive days across all findings, or 0 when there are none. */
+    medianInactiveDays: number;
     byKind: Record<FindingKind, number>;
   };
+  trend?: ReportTrend;
   findings: AttentionFinding[];
 }
