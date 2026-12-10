@@ -104,6 +104,7 @@ describe("renderHtmlDashboard", () => {
 
     expect(html).toContain("<!doctype html>");
     expect(html).toContain("acme/api");
+    expect(html).toContain("Customize &amp; Live Rules");
     expect(html).not.toContain('<script>alert("xss")</script>');
     expect(html).toContain("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;");
     expect(html).not.toContain('href="javascript:alert(1)"');

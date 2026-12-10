@@ -29,7 +29,10 @@ export { AnalyzeAttentionDebt } from "./application/analyze-attention-debt.js";
 export { compareReports } from "./application/compare-reports.js";
 export type { Clock, GitHubGateway, ReportWriter } from "./application/ports.js";
 export { renderShieldsBadge } from "./application/render-badge.js";
-export { renderHtmlDashboard } from "./application/render-html-dashboard.js";
+export {
+  renderHtmlDashboard,
+  type HtmlDashboardOptions,
+} from "./application/render-html-dashboard.js";
 export {
   renderMarkdownSummary,
   type MarkdownSummaryOptions,
