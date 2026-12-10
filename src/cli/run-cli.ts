@@ -1,8 +1,11 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
 import { AnalyzeAttentionDebt } from "../application/analyze-attention-debt.js";
-import type { Clock } from "../application/ports.js";
+import { compareReports } from "../application/compare-reports.js";
+import type { Clock, GitHubGateway } from "../application/ports.js";
+import { renderShieldsBadge } from "../application/render-badge.js";
+import { renderHtmlDashboard } from "../application/render-html-dashboard.js";
 import { renderMarkdownSummary } from "../application/render-markdown-summary.js";
 import { ScanRepository } from "../application/scan-repository.js";
 import {
@@ -10,8 +13,11 @@ import {
   DEFAULT_CONFIG_PATH,
   loadConfig,
 } from "../config/config-file.js";
-import { parseRepository } from "../config/normalize-config.js";
-import type { RadarGrade } from "../domain/report.js";
+import { detectGitHubRepository } from "../config/git-remote.js";
+import { normalizeConfig, parseRepository } from "../config/normalize-config.js";
+import type { RadarConfig } from "../domain/config.js";
+import type { AttentionDebtReport, RadarGrade } from "../domain/report.js";
+import { GraphQLGitHubClient } from "../infrastructure/graphql-github-client.js";
 import { JsonReportWriter } from "../infrastructure/json-report-writer.js";
 import { RestGitHubClient } from "../infrastructure/rest-github-client.js";
 import { SystemClock } from "../infrastructure/system-clock.js";
@@ -22,26 +28,34 @@ export const EXIT_THRESHOLD_REACHED = 2;
 
 const GRADE_ORDER: RadarGrade[] = ["healthy", "watch", "overloaded", "critical"];
 const FAIL_ON_GRADES = GRADE_ORDER.slice(1);
+const API_MODES = ["rest", "graphql"] as const;
+type ApiMode = (typeof API_MODES)[number];
 
 const HELP = `Attention Debt Radar
 
 Usage:
   adradar init --repo <owner/name> [--config <path>]
-  adradar scan [--config <path>] [--output <path>] [--summary <path>]
-               [--fail-on <grade>]
+  adradar scan [--repo <owner/name>] [--config <path>] [--output <path>]
+               [--summary <path>] [--html <path>] [--badge <path>]
+               [--previous <path>] [--api rest|graphql] [--fail-on <grade>]
   adradar help
   adradar --version
 
 Scan options:
-  -c, --config <path>   Config file (default: ${DEFAULT_CONFIG_PATH})
-  -o, --output <path>   Where to write the JSON report
-  -s, --summary <path>  Also write a Markdown summary, for example to
-                        "$GITHUB_STEP_SUMMARY"
-      --fail-on <grade> Exit with code ${EXIT_THRESHOLD_REACHED} when the grade is at least
-                        ${FAIL_ON_GRADES.join(", ")}
+  -r, --repo <owner/name> Scan a repository directly without a config file
+      --remote <name>     Auto-detect repo from a git remote (e.g. origin, upstream)
+  -c, --config <path>     Config file (default: ${DEFAULT_CONFIG_PATH})
+  -o, --output <path>     Where to write the JSON report
+  -s, --summary <path>    Also write a Markdown summary (appends to $GITHUB_STEP_SUMMARY)
+      --html <path>       Write a standalone interactive HTML dashboard
+      --badge <path>      Write a Shields.io endpoint badge JSON file
+      --previous <path>   Compare against a previous JSON report to compute trend deltas
+      --api <mode>        GitHub API client: rest (default) or graphql (requires token)
+      --fail-on <grade>   Exit with code ${EXIT_THRESHOLD_REACHED} when the grade is at least
+                          ${FAIL_ON_GRADES.join(", ")}
 
 Environment:
-  GITHUB_TOKEN  Optional for private repositories and higher rate limits.
+  GITHUB_TOKEN  Optional for public REST scans; required for private repos and --api graphql.
                 GH_TOKEN is read when GITHUB_TOKEN is not set.
 `;
 
@@ -49,6 +63,7 @@ export interface CliEnvironment {
   env?: Record<string, string | undefined>;
   fetchClient?: typeof fetch;
   clock?: Clock;
+  detectRepository?: (remote: string) => Promise<string | undefined>;
   stdout?: (line: string) => void;
   stderr?: (line: string) => void;
 }
@@ -107,33 +122,63 @@ async function scan(
   const { values } = parseArgs({
     args,
     options: {
-      config: { type: "string", short: "c", default: DEFAULT_CONFIG_PATH },
+      repo: { type: "string", short: "r" },
+      remote: { type: "string" },
+      config: { type: "string", short: "c" },
       output: { type: "string", short: "o" },
       summary: { type: "string", short: "s" },
+      html: { type: "string" },
+      badge: { type: "string" },
+      previous: { type: "string" },
+      api: { type: "string", default: "rest" },
       "fail-on": { type: "string" },
     },
     strict: true,
   });
+
   // Validate before the scan so a typo does not cost a round of API requests.
   const failOn = parseFailOn(values["fail-on"]);
-  const config = await loadConfig(values.config);
+  const apiMode = parseApiMode(values.api);
+  const detectRepo =
+    environment.detectRepository ??
+    ((remote: string) => detectGitHubRepository(process.cwd(), remote));
+  const config = await resolveConfig(
+    values.config,
+    values.repo,
+    values.remote,
+    detectRepo,
+  );
   if (values.output) config.output = values.output;
   const repository = parseRepository(config.repository);
 
   const env = environment.env ?? process.env;
   const token = env.GITHUB_TOKEN || env.GH_TOKEN;
+  const github = createGitHubClient(apiMode, token, environment.fetchClient);
+
+  const previousReport = await loadPreviousReport(
+    values.previous ?? config.output,
+    repository.fullName,
+    values.previous !== undefined,
+  );
+
+  const writer = new JsonReportWriter();
   const scanner = new ScanRepository(
-    new RestGitHubClient({
-      ...(token ? { token } : {}),
-      ...(environment.fetchClient ? { fetchClient: environment.fetchClient } : {}),
-    }),
+    github,
     new AnalyzeAttentionDebt(environment.clock ?? new SystemClock()),
-    new JsonReportWriter(),
+    writer,
   );
   const report = await scanner.execute(config, repository);
 
+  if (previousReport) {
+    report.trend = compareReports(previousReport, report);
+    await writer.write(config.output, report);
+  }
+
+  const trendText = report.trend
+    ? ` (${formatSigned(report.trend.scoreDelta)} vs. previous)`
+    : "";
   stdout(
-    `${report.repository}: score ${report.score}/100 (${report.grade}), ${report.summary.findings} finding(s).`,
+    `${report.repository}: score ${report.score}/100 (${report.grade})${trendText}, ${report.summary.findings} finding(s).`,
   );
   if (report.summary.truncated) {
     stdout("The scan limit was reached, so the report is partial. Raise maxItemsPerType to scan more.");
@@ -142,8 +187,29 @@ async function scan(
 
   if (values.summary) {
     await mkdir(dirname(values.summary), { recursive: true });
-    await writeFile(values.summary, renderMarkdownSummary(report), "utf8");
+    const markdown = renderMarkdownSummary(report);
+    if (env.GITHUB_STEP_SUMMARY && values.summary === env.GITHUB_STEP_SUMMARY) {
+      await appendFile(values.summary, `${markdown}\n`, "utf8");
+    } else {
+      await writeFile(values.summary, markdown, "utf8");
+    }
     stdout(`Summary written to ${values.summary}`);
+  }
+
+  if (values.badge) {
+    await mkdir(dirname(values.badge), { recursive: true });
+    await writeFile(
+      values.badge,
+      `${JSON.stringify(renderShieldsBadge(report), null, 2)}\n`,
+      "utf8",
+    );
+    stdout(`Badge written to ${values.badge}`);
+  }
+
+  if (values.html) {
+    await mkdir(dirname(values.html), { recursive: true });
+    await writeFile(values.html, renderHtmlDashboard(report), "utf8");
+    stdout(`Dashboard written to ${values.html}`);
   }
 
   if (failOn && GRADE_ORDER.indexOf(report.grade) >= GRADE_ORDER.indexOf(failOn)) {
@@ -153,6 +219,88 @@ async function scan(
   return EXIT_OK;
 }
 
+async function resolveConfig(
+  configPath: string | undefined,
+  repoOverride: string | undefined,
+  remoteName: string | undefined,
+  detectRepository: (remote: string) => Promise<string | undefined>,
+): Promise<RadarConfig> {
+  if (repoOverride && !configPath) {
+    return normalizeConfig({ repository: repoOverride });
+  }
+  if (remoteName && !configPath && !repoOverride) {
+    const detected = await detectRepository(remoteName);
+    if (!detected) {
+      throw new Error(
+        `Could not detect a GitHub repository from git remote "${remoteName}". Pass --repo <owner/name> instead.`,
+      );
+    }
+    return normalizeConfig({ repository: detected });
+  }
+  try {
+    const loaded = await loadConfig(configPath ?? DEFAULT_CONFIG_PATH);
+    if (repoOverride) {
+      loaded.repository = parseRepository(repoOverride).fullName;
+    }
+    return loaded;
+  } catch (error) {
+    if (!configPath && !repoOverride) {
+      const detected = await detectRepository("origin");
+      if (detected) return normalizeConfig({ repository: detected });
+    }
+    throw error;
+  }
+}
+
+function createGitHubClient(
+  mode: ApiMode,
+  token: string | undefined,
+  fetchClient?: typeof fetch,
+): GitHubGateway {
+  if (mode === "graphql") {
+    if (!token) {
+      throw new Error("The --api graphql option requires GITHUB_TOKEN or GH_TOKEN.");
+    }
+    return new GraphQLGitHubClient({
+      token,
+      ...(fetchClient ? { fetchClient } : {}),
+    });
+  }
+  return new RestGitHubClient({
+    ...(token ? { token } : {}),
+    ...(fetchClient ? { fetchClient } : {}),
+  });
+}
+
+async function loadPreviousReport(
+  path: string,
+  repository: string,
+  explicit: boolean,
+): Promise<AttentionDebtReport | undefined> {
+  try {
+    const raw = await readFile(path, "utf8");
+    const parsed = JSON.parse(raw) as Partial<AttentionDebtReport>;
+    if (
+      parsed.schemaVersion === 1 &&
+      typeof parsed.score === "number" &&
+      typeof parsed.generatedAt === "string" &&
+      parsed.repository?.toLowerCase() === repository.toLowerCase() &&
+      Array.isArray(parsed.findings) &&
+      typeof parsed.summary?.totalPoints === "number" &&
+      typeof parsed.summary?.findings === "number"
+    ) {
+      return parsed as AttentionDebtReport;
+    }
+    if (explicit) {
+      throw new Error(`Previous report at ${path} does not match repository ${repository}.`);
+    }
+    return undefined;
+  } catch (error) {
+    if (explicit) throw error;
+    return undefined;
+  }
+}
+
 function parseFailOn(value: string | undefined): RadarGrade | undefined {
   if (value === undefined) return undefined;
   const grade = FAIL_ON_GRADES.find((candidate) => candidate === value);
@@ -160,6 +308,18 @@ function parseFailOn(value: string | undefined): RadarGrade | undefined {
     throw new Error(`The --fail-on option must be one of: ${FAIL_ON_GRADES.join(", ")}.`);
   }
   return grade;
+}
+
+function parseApiMode(value: string | undefined): ApiMode {
+  const mode = API_MODES.find((candidate) => candidate === value);
+  if (!mode) {
+    throw new Error(`The --api option must be one of: ${API_MODES.join(", ")}.`);
+  }
+  return mode;
+}
+
+function formatSigned(value: number): string {
+  return value > 0 ? `+${value}` : String(value);
 }
 
 async function readVersion(): Promise<string> {

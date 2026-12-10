@@ -118,6 +118,70 @@ describe("runCli", () => {
     expect(cli.err[0]).toContain("Config file not found");
   });
 
+  it("scans directly with --repo without a config file and writes badge and html outputs", async () => {
+    const badgePath = join(directory, "badge.json");
+    const htmlPath = join(directory, "dashboard.html");
+    const cli = harness();
+
+    const code = await runCli(
+      ["scan", "--repo", "acme/api", "-o", outputPath, "--badge", badgePath, "--html", htmlPath],
+      cli.environment,
+    );
+
+    expect(code).toBe(0);
+    expect(JSON.parse(await readFile(badgePath, "utf8"))).toEqual({
+      schemaVersion: 1,
+      label: "attention debt",
+      message: "20/100 (watch)",
+      color: "yellow",
+    });
+    expect(await readFile(htmlPath, "utf8")).toContain("Attention Debt Radar — acme/api");
+  });
+
+  it("appends instead of overwriting when --summary targets GITHUB_STEP_SUMMARY", async () => {
+    await writeConfig();
+    const summaryPath = join(directory, "step-summary.md");
+    await writeFile(summaryPath, "# Existing Step\n\n", "utf8");
+    const cli = harness({ GITHUB_STEP_SUMMARY: summaryPath });
+
+    const code = await runCli(
+      ["scan", "-c", configPath, "-o", outputPath, "--summary", summaryPath],
+      cli.environment,
+    );
+
+    expect(code).toBe(0);
+    const content = await readFile(summaryPath, "utf8");
+    expect(content).toContain("# Existing Step");
+    expect(content).toContain("## Attention Debt Radar: acme/api");
+  });
+
+  it("requires a token when --api graphql is selected", async () => {
+    const cli = harness();
+
+    const code = await runCli(
+      ["scan", "--repo", "acme/api", "--api", "graphql"],
+      cli.environment,
+    );
+
+    expect(code).toBe(1);
+    expect(cli.err[0]).toContain("requires GITHUB_TOKEN or GH_TOKEN");
+  });
+
+  it("auto-detects the repository from a git remote with --remote", async () => {
+    const cli = harness();
+    cli.environment.detectRepository = async (remote) =>
+      remote === "upstream" ? "fancyapps/ui" : undefined;
+
+    const code = await runCli(
+      ["scan", "--remote", "upstream", "-o", outputPath],
+      cli.environment,
+    );
+
+    expect(code).toBe(0);
+    const report = JSON.parse(await readFile(outputPath, "utf8")) as AttentionDebtReport;
+    expect(report.repository).toBe("fancyapps/ui");
+  });
+
   async function writeConfig(): Promise<void> {
     await writeFile(configPath, JSON.stringify({ repository: "acme/api" }), "utf8");
   }
