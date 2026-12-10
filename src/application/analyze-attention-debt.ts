@@ -20,6 +20,7 @@ const POINTS: Record<FindingKind, Record<FindingSeverity, number>> = {
   unanswered_issue: { medium: 10, high: 15, critical: 20 },
   stale_issue: { medium: 6, high: 10, critical: 14 },
   waiting_for_review: { medium: 12, high: 18, critical: 24 },
+  approved_unmerged_pr: { medium: 10, high: 15, critical: 20 },
   stale_pull_request: { medium: 10, high: 15, critical: 20 },
 };
 
@@ -72,6 +73,7 @@ export class AnalyzeAttentionDebt {
         truncated: snapshot.truncatedIssues || snapshot.truncatedPullRequests,
         findings: findings.length,
         totalPoints,
+        medianInactiveDays: medianInactiveDays(findings),
         byKind: countByKind(findings),
       },
       findings,
@@ -87,7 +89,16 @@ function analyzeIssue(
   const ageDays = elapsedDays(issue.createdAt, now);
   const inactiveDays = elapsedDays(issue.updatedAt, now);
 
-  if (issue.comments === 0 && ageDays >= config.unansweredIssueDays) {
+  const unanswered =
+    issue.maintainerReplied !== undefined
+      ? !issue.maintainerReplied
+      : issue.comments === 0;
+
+  if (unanswered && ageDays >= config.unansweredIssueDays) {
+    const reason =
+      issue.comments > 0
+        ? `Open for ${ageDays} days without a maintainer response.`
+        : `Open for ${ageDays} days without a response.`;
     return [
       finding(
         issue,
@@ -95,7 +106,7 @@ function analyzeIssue(
         severityFor(ageDays, config.unansweredIssueDays),
         ageDays,
         inactiveDays,
-        `Open for ${ageDays} days without a response.`,
+        reason,
       ),
     ];
   }
@@ -125,10 +136,30 @@ function analyzePullRequest(
   const inactiveDays = elapsedDays(pullRequest.updatedAt, now);
   const reviewTargets =
     pullRequest.requestedReviewers.length + pullRequest.requestedTeams.length;
+
+  if (
+    pullRequest.reviewDecision === "APPROVED" &&
+    inactiveDays >= config.approvedPullRequestDays
+  ) {
+    return [
+      finding(
+        pullRequest,
+        "approved_unmerged_pr",
+        severityFor(inactiveDays, config.approvedPullRequestDays),
+        ageDays,
+        inactiveDays,
+        `Approved pull request waiting to merge for ${inactiveDays} days.`,
+      ),
+    ];
+  }
+
+  const waitingOnAuthor =
+    pullRequest.reviewDecision === "CHANGES_REQUESTED" && reviewTargets === 0;
   const waitingDays = reviewTargets > 0 ? inactiveDays : ageDays;
   const isWaitingForReview =
-    (reviewTargets > 0 && inactiveDays >= config.reviewWaitDays) ||
-    (!pullRequest.reviewed && ageDays >= config.reviewWaitDays);
+    !waitingOnAuthor &&
+    ((reviewTargets > 0 && inactiveDays >= config.reviewWaitDays) ||
+      (!pullRequest.reviewed && ageDays >= config.reviewWaitDays));
 
   if (isWaitingForReview) {
     const reason =
@@ -215,9 +246,18 @@ function countByKind(findings: AttentionFinding[]): Record<FindingKind, number> 
     unanswered_issue: 0,
     stale_issue: 0,
     waiting_for_review: 0,
+    approved_unmerged_pr: 0,
     stale_pull_request: 0,
   };
 
   for (const finding of findings) counts[finding.kind] += 1;
   return counts;
+}
+
+function medianInactiveDays(findings: AttentionFinding[]): number {
+  if (findings.length === 0) return 0;
+  const sorted = findings.map((item) => item.inactiveDays).sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[middle] ?? 0;
+  return Math.round(((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2);
 }

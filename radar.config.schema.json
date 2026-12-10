@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/Picolii/AttentionDebtRadar/main/radar.config.schema.json",
+  "title": "Attention Debt Radar Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["repository"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema URI for editor autocomplete and validation."
+    },
+    "repository": {
+      "type": "string",
+      "description": "GitHub repository in owner/name format or full GitHub URL."
+    },
+    "output": {
+      "type": "string",
+      "default": "attention-debt-report.json",
+      "description": "Path where the JSON report is written."
+    },
+    "unansweredIssueDays": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 7,
+      "description": "Days an open issue can wait without a response before being flagged."
+    },
+    "staleIssueDays": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 30,
+      "description": "Days of inactivity before an open issue is flagged as stale."
+    },
+    "reviewWaitDays": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 3,
+      "description": "Days a pull request can wait for review before being flagged."
+    },
+    "approvedPullRequestDays": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 3,
+      "description": "Days an approved pull request can sit unmerged before being flagged."
+    },
+    "stalePullRequestDays": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 14,
+      "description": "Days of inactivity before a reviewed pull request is flagged as stale."
+    },
+    "maxItemsPerType": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 500,
+      "description": "Maximum number of open issues and open pull requests to scan."
+    },
+    "ignoreDraftPullRequests": {
+      "type": "boolean",
+      "default": true,
+      "description": "Exclude draft pull requests from scoring."
+    },
+    "ignoreLabels": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": ["no-radar", "wontfix"],
+      "description": "Case-insensitive labels whose items are excluded from scoring."
+    },
+    "ignoreAuthors": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [],
+      "description": "Case-insensitive GitHub logins (such as bots) excluded from scoring."
+    }
+  }
+}

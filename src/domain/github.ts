@@ -1,3 +1,9 @@
+export type PullRequestReviewDecision =
+  | "APPROVED"
+  | "CHANGES_REQUESTED"
+  | "REVIEW_REQUIRED"
+  | null;
+
 export interface GitHubIssue {
   number: number;
   title: string;
@@ -5,6 +11,8 @@ export interface GitHubIssue {
   author: string;
   labels: string[];
   comments: number;
+  /** Whether a repository maintainer has commented. Undefined when unknown (REST). */
+  maintainerReplied?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -20,6 +28,8 @@ export interface GitHubPullRequest {
   requestedTeams: string[];
   /** Whether at least one review was submitted, whatever its outcome. */
   reviewed: boolean;
+  /** Latest review decision when known (GraphQL or REST search). */
+  reviewDecision?: PullRequestReviewDecision;
   createdAt: string;
   updatedAt: string;
 }

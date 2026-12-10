@@ -9,6 +9,7 @@ describe("radar config", () => {
       unansweredIssueDays: 7,
       staleIssueDays: 30,
       reviewWaitDays: 3,
+      approvedPullRequestDays: 3,
       stalePullRequestDays: 14,
       maxItemsPerType: 500,
       ignoreDraftPullRequests: true,

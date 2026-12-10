@@ -26,7 +26,10 @@ export async function scanRepository(
 }
 
 export { AnalyzeAttentionDebt } from "./application/analyze-attention-debt.js";
+export { compareReports } from "./application/compare-reports.js";
 export type { Clock, GitHubGateway, ReportWriter } from "./application/ports.js";
+export { renderShieldsBadge } from "./application/render-badge.js";
+export { renderHtmlDashboard } from "./application/render-html-dashboard.js";
 export {
   renderMarkdownSummary,
   type MarkdownSummaryOptions,
@@ -41,6 +44,7 @@ export type {
 export type {
   GitHubIssue,
   GitHubPullRequest,
+  PullRequestReviewDecision,
   RepositorySnapshot,
 } from "./domain/github.js";
 export type {
@@ -49,7 +53,13 @@ export type {
   FindingKind,
   FindingSeverity,
   RadarGrade,
+  ReportTrend,
+  ShieldsBadge,
 } from "./domain/report.js";
+export {
+  GraphQLGitHubClient,
+  type GraphQLGitHubClientOptions,
+} from "./infrastructure/graphql-github-client.js";
 export { JsonReportWriter } from "./infrastructure/json-report-writer.js";
 export { RestGitHubClient } from "./infrastructure/rest-github-client.js";
 export { SystemClock } from "./infrastructure/system-clock.js";

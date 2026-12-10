@@ -9,6 +9,7 @@ const DEFAULTS: Omit<RadarConfig, "repository"> = {
   unansweredIssueDays: 7,
   staleIssueDays: 30,
   reviewWaitDays: 3,
+  approvedPullRequestDays: 3,
   stalePullRequestDays: 14,
   maxItemsPerType: 500,
   ignoreDraftPullRequests: true,
@@ -20,7 +21,7 @@ const KNOWN_FIELDS = new Set<string>(["repository", "$schema", ...Object.keys(DE
 
 const REPOSITORY_FORMAT_ERROR =
   'Config field "repository" must use the "owner/name" format.';
-const GITHUB_URL_PREFIX = /^https?:\/\/github\.com\//i;
+const GITHUB_URL_PREFIX = /^(?:https?:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)/i;
 const OWNER_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const NAME_PATTERN = /^[A-Za-z0-9._-]{1,100}$/;
 
@@ -51,6 +52,11 @@ export function normalizeConfig(input: RadarConfigInput): RadarConfig {
       input.reviewWaitDays,
       DEFAULTS.reviewWaitDays,
       "reviewWaitDays",
+    ),
+    approvedPullRequestDays: positiveInteger(
+      input.approvedPullRequestDays,
+      DEFAULTS.approvedPullRequestDays,
+      "approvedPullRequestDays",
     ),
     stalePullRequestDays: positiveInteger(
       input.stalePullRequestDays,
