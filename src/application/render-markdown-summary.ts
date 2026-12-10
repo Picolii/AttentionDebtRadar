@@ -10,6 +10,7 @@ const KIND_LABELS: Record<FindingKind, string> = {
   unanswered_issue: "Unanswered issue",
   stale_issue: "Inactive issue",
   waiting_for_review: "Waiting for review",
+  approved_unmerged_pr: "Approved PR unmerged",
   stale_pull_request: "Inactive pull request",
 };
 
@@ -28,13 +29,20 @@ export function renderMarkdownSummary(
 ): string {
   const maxFindings = options.maxFindings ?? DEFAULT_MAX_FINDINGS;
   const { summary } = report;
+  const scoreLine = report.trend
+    ? `**Score:** ${report.score}/100 (${report.grade}) — ${formatSigned(report.trend.scoreDelta)} score, ${formatSigned(report.trend.totalPointsDelta)} pts vs. previous scan (${report.trend.newFindings} new, ${report.trend.resolvedFindings} resolved)`
+    : `**Score:** ${report.score}/100 (${report.grade})`;
+  const medianNote =
+    summary.findings > 0
+      ? ` Median inactivity: ${count(summary.medianInactiveDays, "day")}.`
+      : "";
   const lines = [
     `## Attention Debt Radar: ${escapeMarkdown(report.repository)}`,
     "",
-    `**Score:** ${report.score}/100 (${report.grade})`,
+    scoreLine,
     "",
     `Scanned ${count(summary.issuesScanned, "issue")} and ${count(summary.pullRequestsScanned, "pull request")}. ` +
-      `Found ${count(summary.findings, "item")} waiting for attention, worth ${count(summary.totalPoints, "point")}.`,
+      `Found ${count(summary.findings, "item")} waiting for attention, worth ${count(summary.totalPoints, "point")}.${medianNote}`,
   ];
 
   if (summary.truncated) {
@@ -72,6 +80,10 @@ function findingRow(finding: AttentionFinding): string {
     escapeMarkdown(finding.reason),
   ];
   return `| ${cells.join(" | ")} |`;
+}
+
+function formatSigned(value: number): string {
+  return value > 0 ? `+${value}` : String(value);
 }
 
 function count(value: number, noun: string): string {
