@@ -77,7 +77,7 @@ export function renderHtmlDashboard(
     .join("");
 
   return `<!doctype html>
-<html lang="en" data-theme="antigravity" data-bg-style="ambient">
+<html lang="en" data-theme="obsidian" data-bg-style="ambient">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -103,7 +103,7 @@ export function renderHtmlDashboard(
       --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 28px rgba(0, 0, 0, 0.25);
       --radius: 14px;
     }
-    html[data-theme="antigravity"] {
+    html[data-theme="obsidian"] {
       --bg: #070a12;
       --bg-elevated: rgba(15, 20, 34, 0.88);
       --bg-subtle: rgba(24, 32, 54, 0.82);
@@ -120,7 +120,7 @@ export function renderHtmlDashboard(
       --pattern-color: rgba(148, 163, 184, 0.075);
       --shadow: 0 2px 4px rgba(0, 0, 0, 0.4), 0 14px 36px rgba(0, 0, 0, 0.32);
     }
-    html[data-theme="vscode"] {
+    html[data-theme="graphite"] {
       --bg: #1e1e1e;
       --bg-elevated: #252526;
       --bg-subtle: #2d2d30;
@@ -137,7 +137,7 @@ export function renderHtmlDashboard(
       --pattern-color: rgba(255, 255, 255, 0.04);
       --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
-    html[data-theme="tokyo"] {
+    html[data-theme="indigo"] {
       --bg: #1a1b26;
       --bg-elevated: #24283b;
       --bg-subtle: #1f2335;
@@ -154,7 +154,7 @@ export function renderHtmlDashboard(
       --pattern-color: rgba(192, 202, 245, 0.055);
       --shadow: 0 4px 20px rgba(0, 0, 0, 0.32);
     }
-    html[data-theme="catppuccin"] {
+    html[data-theme="plum"] {
       --bg: #1e1e2e;
       --bg-elevated: #262637;
       --bg-subtle: #313244;
@@ -171,7 +171,7 @@ export function renderHtmlDashboard(
       --pattern-color: rgba(205, 214, 244, 0.05);
       --shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
     }
-    html[data-theme="light"] {
+    html[data-theme="daylight"] {
       --bg: #f8fafc;
       --bg-elevated: #ffffff;
       --bg-subtle: #f1f5f9;
@@ -950,27 +950,27 @@ export function renderHtmlDashboard(
         <div class="drawer-group">
           <div class="drawer-section-title">Color Theme</div>
           <div class="theme-grid" id="theme-grid">
-            <button class="theme-card" type="button" data-set-theme="antigravity">
+            <button class="theme-card" type="button" data-set-theme="obsidian">
               <span class="theme-swatch" style="background:#070a12"><span class="theme-swatch-accent" style="background:#38bdf8"></span></span>
-              <span><div class="theme-name">Antigravity</div><div class="theme-tag">Obsidian Glow</div></span>
+              <span><div class="theme-name">Obsidian</div><div class="theme-tag">Deep Glow</div></span>
             </button>
-            <button class="theme-card" type="button" data-set-theme="vscode">
+            <button class="theme-card" type="button" data-set-theme="graphite">
               <span class="theme-swatch" style="background:#1e1e1e"><span class="theme-swatch-accent" style="background:#007acc"></span></span>
-              <span><div class="theme-name">VS Code Dark+</div><div class="theme-tag">Classic Editor</div></span>
+              <span><div class="theme-name">Graphite</div><div class="theme-tag">Classic Dark</div></span>
             </button>
             <button class="theme-card" type="button" data-set-theme="midnight">
               <span class="theme-swatch" style="background:#09090b"><span class="theme-swatch-accent" style="background:#3b82f6"></span></span>
-              <span><div class="theme-name">Midnight Zinc</div><div class="theme-tag">Minimal Dark</div></span>
+              <span><div class="theme-name">Midnight</div><div class="theme-tag">Minimal Dark</div></span>
             </button>
-            <button class="theme-card" type="button" data-set-theme="tokyo">
+            <button class="theme-card" type="button" data-set-theme="indigo">
               <span class="theme-swatch" style="background:#1a1b26"><span class="theme-swatch-accent" style="background:#7aa2f7"></span></span>
-              <span><div class="theme-name">Tokyo Night</div><div class="theme-tag">Deep Indigo</div></span>
+              <span><div class="theme-name">Indigo</div><div class="theme-tag">Night Blue</div></span>
             </button>
-            <button class="theme-card" type="button" data-set-theme="catppuccin">
+            <button class="theme-card" type="button" data-set-theme="plum">
               <span class="theme-swatch" style="background:#1e1e2e"><span class="theme-swatch-accent" style="background:#cba6f7"></span></span>
-              <span><div class="theme-name">Catppuccin</div><div class="theme-tag">Mocha Pastel</div></span>
+              <span><div class="theme-name">Plum</div><div class="theme-tag">Soft Dark</div></span>
             </button>
-            <button class="theme-card" type="button" data-set-theme="light">
+            <button class="theme-card" type="button" data-set-theme="daylight">
               <span class="theme-swatch" style="background:#f8fafc"><span class="theme-swatch-accent" style="background:#2563eb"></span></span>
               <span><div class="theme-name">Daylight</div><div class="theme-tag">Clean Light</div></span>
             </button>
@@ -1588,13 +1588,13 @@ export function renderHtmlDashboard(
     });
 
     // Themes & Background Styles
-    const VALID_THEMES = ["antigravity", "vscode", "midnight", "tokyo", "catppuccin", "light"];
+    const VALID_THEMES = ["obsidian", "graphite", "midnight", "indigo", "plum", "daylight"];
     const VALID_BGS = ["ambient", "dots", "grid", "solid"];
-    const THEME_LABELS = { antigravity: "Antigravity", vscode: "VS Code", midnight: "Midnight", tokyo: "Tokyo Night", catppuccin: "Catppuccin", light: "Daylight" };
+    const THEME_LABELS = { obsidian: "Obsidian", graphite: "Graphite", midnight: "Midnight", indigo: "Indigo", plum: "Plum", daylight: "Daylight" };
     const themeBtn = document.getElementById("theme-toggle");
 
     function setTheme(theme) {
-      const safe = VALID_THEMES.includes(theme) ? theme : "antigravity";
+      const safe = VALID_THEMES.includes(theme) ? theme : "obsidian";
       document.documentElement.dataset.theme = safe;
       themeBtn.textContent = "Theme: " + THEME_LABELS[safe];
       document.querySelectorAll("[data-set-theme]").forEach((b) =>
@@ -1609,7 +1609,7 @@ export function renderHtmlDashboard(
       );
     }
 
-    setTheme(savedPrefs.theme || "antigravity");
+    setTheme(savedPrefs.theme || "obsidian");
     setBgStyle(savedPrefs.bgStyle || "ambient");
 
     themeBtn.addEventListener("click", () => setDrawer(true, "appearance"));
