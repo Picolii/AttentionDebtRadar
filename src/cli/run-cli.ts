@@ -1,5 +1,6 @@
+import { spawn } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { AnalyzeAttentionDebt } from "../application/analyze-attention-debt.js";
 import { compareReports } from "../application/compare-reports.js";
@@ -7,7 +8,6 @@ import type { Clock, GitHubGateway } from "../application/ports.js";
 import { renderShieldsBadge } from "../application/render-badge.js";
 import { renderHtmlDashboard } from "../application/render-html-dashboard.js";
 import { renderMarkdownSummary } from "../application/render-markdown-summary.js";
-import { ScanRepository } from "../application/scan-repository.js";
 import {
   createConfigFile,
   DEFAULT_CONFIG_PATH,
@@ -48,6 +48,7 @@ Scan options:
   -o, --output <path>     Where to write the JSON report
   -s, --summary <path>    Also write a Markdown summary (appends to $GITHUB_STEP_SUMMARY)
       --html <path>       Write a standalone interactive HTML dashboard
+      --open              Open the generated HTML dashboard in the default browser
       --badge <path>      Write a Shields.io endpoint badge JSON file
       --previous <path>   Compare against a previous JSON report to compute trend deltas
       --api <mode>        GitHub API client: rest (default) or graphql (requires token)
@@ -128,6 +129,7 @@ async function scan(
       output: { type: "string", short: "o" },
       summary: { type: "string", short: "s" },
       html: { type: "string" },
+      open: { type: "boolean", default: false },
       badge: { type: "string" },
       previous: { type: "string" },
       api: { type: "string", default: "rest" },
@@ -162,17 +164,17 @@ async function scan(
   );
 
   const writer = new JsonReportWriter();
-  const scanner = new ScanRepository(
-    github,
-    new AnalyzeAttentionDebt(environment.clock ?? new SystemClock()),
-    writer,
+  const analyzer = new AnalyzeAttentionDebt(environment.clock ?? new SystemClock());
+  const snapshot = await github.getRepositorySnapshot(
+    repository.owner,
+    repository.name,
+    config.maxItemsPerType,
   );
-  const report = await scanner.execute(config, repository);
-
+  const report = analyzer.execute(snapshot, config, repository);
   if (previousReport) {
     report.trend = compareReports(previousReport, report);
-    await writer.write(config.output, report);
   }
+  await writer.write(config.output, report);
 
   const trendText = report.trend
     ? ` (${formatSigned(report.trend.scoreDelta)} vs. previous)`
@@ -206,10 +208,14 @@ async function scan(
     stdout(`Badge written to ${values.badge}`);
   }
 
-  if (values.html) {
-    await mkdir(dirname(values.html), { recursive: true });
-    await writeFile(values.html, renderHtmlDashboard(report), "utf8");
-    stdout(`Dashboard written to ${values.html}`);
+  const htmlPath = values.html ?? (values.open ? "attention-debt-dashboard.html" : undefined);
+  if (htmlPath) {
+    await mkdir(dirname(htmlPath), { recursive: true });
+    await writeFile(htmlPath, renderHtmlDashboard(report, { config, snapshot }), "utf8");
+    stdout(`Dashboard written to ${htmlPath}`);
+    if (values.open) {
+      openInBrowser(resolve(htmlPath));
+    }
   }
 
   if (failOn && GRADE_ORDER.indexOf(report.grade) >= GRADE_ORDER.indexOf(failOn)) {
@@ -320,6 +326,17 @@ function parseApiMode(value: string | undefined): ApiMode {
 
 function formatSigned(value: number): string {
   return value > 0 ? `+${value}` : String(value);
+}
+
+function openInBrowser(filePath: string): void {
+  const command =
+    process.platform === "win32"
+      ? { bin: "cmd", args: ["/c", "start", "", filePath] }
+      : process.platform === "darwin"
+        ? { bin: "open", args: [filePath] }
+        : { bin: "xdg-open", args: [filePath] };
+  const child = spawn(command.bin, command.args, { detached: true, stdio: "ignore" });
+  child.unref();
 }
 
 async function readVersion(): Promise<string> {
