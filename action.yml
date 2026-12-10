@@ -1,0 +1,113 @@
+name: "Attention Debt Radar"
+description: "Scan GitHub issues and pull requests for maintainer attention debt and publish a report, summary, badge, and HTML dashboard."
+branding:
+  icon: "activity"
+  color: "orange"
+
+inputs:
+  repository:
+    description: "Repository in owner/name format (defaults to the current repository when no config file is set)."
+    required: false
+    default: ""
+  config:
+    description: "Path to radar.config.json (optional if repository is provided)."
+    required: false
+    default: ""
+  output:
+    description: "Path for the JSON report."
+    required: false
+    default: "attention-debt-report.json"
+  summary:
+    description: "Write Markdown summary to GitHub Step Summary."
+    required: false
+    default: "true"
+  badge:
+    description: "Optional path to write a Shields.io endpoint badge JSON."
+    required: false
+    default: ""
+  html:
+    description: "Optional path to write a standalone interactive HTML dashboard."
+    required: false
+    default: ""
+  api:
+    description: "GitHub API mode: rest or graphql."
+    required: false
+    default: "graphql"
+  fail-on:
+    description: "Fail the step when grade reaches watch, overloaded, or critical."
+    required: false
+    default: ""
+  token:
+    description: "GitHub token for API access."
+    required: false
+    default: "${{ github.token }}"
+
+outputs:
+  score:
+    description: "Attention debt score (0-100)."
+    value: ${{ steps.scan.outputs.score }}
+  grade:
+    description: "Attention debt grade (healthy, watch, overloaded, critical)."
+    value: ${{ steps.scan.outputs.grade }}
+  findings:
+    description: "Total number of findings."
+    value: ${{ steps.scan.outputs.findings }}
+  total-points:
+    description: "Uncapped sum of finding points."
+    value: ${{ steps.scan.outputs.total-points }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+
+    - id: scan
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_BADGE: ${{ inputs.badge }}
+        INPUT_HTML: ${{ inputs.html }}
+        INPUT_API: ${{ inputs.api }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        ARGS=(scan --output "$INPUT_OUTPUT" --api "$INPUT_API")
+        if [ -n "$INPUT_CONFIG" ]; then
+          ARGS+=(--config "$INPUT_CONFIG")
+        elif [ -n "$INPUT_REPOSITORY" ]; then
+          ARGS+=(--repo "$INPUT_REPOSITORY")
+        else
+          ARGS+=(--repo "$GITHUB_REPOSITORY")
+        fi
+        if [ "$INPUT_SUMMARY" = "true" ]; then
+          ARGS+=(--summary "$GITHUB_STEP_SUMMARY")
+        fi
+        if [ -n "$INPUT_BADGE" ]; then
+          ARGS+=(--badge "$INPUT_BADGE")
+        fi
+        if [ -n "$INPUT_HTML" ]; then
+          ARGS+=(--html "$INPUT_HTML")
+        fi
+        if [ -n "$INPUT_FAIL_ON" ]; then
+          ARGS+=(--fail-on "$INPUT_FAIL_ON")
+        fi
+
+        set +e
+        npx --yes attention-debt-radar "${ARGS[@]}"
+        CODE=$?
+        set -e
+
+        if [ -f "$INPUT_OUTPUT" ]; then
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync(process.env.INPUT_OUTPUT, "utf8"));
+            const out = process.env.GITHUB_OUTPUT;
+            fs.appendFileSync(out, `score=${r.score}\ngrade=${r.grade}\nfindings=${r.summary.findings}\ntotal-points=${r.summary.totalPoints}\n`);
+          '
+        fi
+        exit $CODE

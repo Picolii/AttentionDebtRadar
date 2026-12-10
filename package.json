@@ -16,10 +16,12 @@
   "files": [
     "dist",
     "examples",
+    "action.yml",
     "README.md",
     "LICENSE",
     "SUPPORT.md",
-    "radar.config.example.json"
+    "radar.config.example.json",
+    "radar.config.schema.json"
   ],
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",

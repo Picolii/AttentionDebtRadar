@@ -12,9 +12,10 @@ Each issue or pull request receives at most one primary finding:
 
 | Finding | Default threshold | Points |
 | --- | ---: | ---: |
-| Issue with no comments | 7 days open | 10 / 15 / 20 |
+| Issue with no response | 7 days open | 10 / 15 / 20 |
 | Inactive issue | 30 days inactive | 6 / 10 / 14 |
 | Pull request waiting for review | 3 days | 12 / 18 / 24 |
+| Approved pull request unmerged | 3 days inactive | 10 / 15 / 20 |
 | Inactive pull request | 14 days inactive | 10 / 15 / 20 |
 
 Severity increases at two and four times the configured threshold. The repository
@@ -32,24 +33,23 @@ A pull request waits for review when it has never received a review, or when a
 review was requested and nothing has happened since. A pull request that was
 reviewed and then went quiet is reported as inactive instead.
 
-### Known limits
+### REST vs. GraphQL
 
-- An issue with zero comments counts as unanswered. Maintainer comments are not
-  yet told apart from community comments.
-- Inactivity is measured from GitHub's `updated_at`, so a label change or a bot
-  comment restarts the count.
-- Review status comes from one search request. The search API returns at most
-  1000 results, so with `maxItemsPerType` above 1000 the pull requests beyond
-  that point count as reviewed.
+- **REST (default):** works on public repositories without authentication, using `comments === 0` for unanswered issues and a single search query for unreviewed PRs (up to GitHub's 1000-result search ceiling).
+- **GraphQL (`--api graphql`, requires `GITHUB_TOKEN`):** detects real maintainer responses via `authorAssociation`, reads `reviewDecision` (`APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED`), flags approved-but-unmerged PRs, avoids flagging PRs waiting on the author (`CHANGES_REQUESTED`), and removes the 1000-result search ceiling.
 
 ## Quick start
 
 Node.js 20 or newer is required.
 
 ```bash
+# Zero-config instant scan + interactive HTML dashboard
+npx attention-debt-radar scan --repo OWNER/REPOSITORY --html dashboard.html
+
+# Or initialize a persistent config file
 npm install --save-dev attention-debt-radar
 npx adradar init --repo OWNER/REPOSITORY
-npx adradar scan
+npx adradar scan --summary summary.md --badge badge.json --html dashboard.html
 ```
 
 `init` also accepts a repository URL such as `https://github.com/OWNER/REPOSITORY`.
@@ -91,9 +91,14 @@ npx adradar scan --config config/radar.json --output public/radar.json
 
 | Option | Purpose |
 | --- | --- |
+| `-r, --repo <owner/name>` | Scan a repository directly without needing `radar.config.json`. |
 | `-c, --config <path>` | Config file. Defaults to `radar.config.json`. |
 | `-o, --output <path>` | Where to write the JSON report. Overrides the config. |
-| `-s, --summary <path>` | Also write a Markdown summary with the top findings. |
+| `-s, --summary <path>` | Write a Markdown summary (appends safely when targeting `$GITHUB_STEP_SUMMARY`). |
+| `--html <path>` | Generate a standalone interactive HTML dashboard. |
+| `--badge <path>` | Generate a Shields.io endpoint badge JSON file. |
+| `--previous <path>` | Compare against a previous JSON report to compute trend deltas (also auto-detected from `--output`). |
+| `--api <rest\|graphql>` | Choose GitHub API client (`rest` default, `graphql` requires `GITHUB_TOKEN`). |
 | `--fail-on <grade>` | Exit with code 2 when the grade is at least `watch`, `overloaded` or `critical`. |
 
 `adradar --version` prints the installed version. Exit code 1 means the scan
